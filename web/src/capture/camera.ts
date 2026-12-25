@@ -152,6 +152,9 @@ export function createCamera(
         cleanUp.push(() => void track.applyConstraints(off).catch(() => {}))
       }
       cleanUp.push(release, () => (video.srcObject = null))
+      // A webcam has no flash, so a covered lens is dark and automatic exposure slows it to 10 frames a second.
+      const webcam = track.getSettings?.().facingMode !== 'environment'
+      if (source === 'finger' && webcam) void lockExposure(track, apply)
 
       track.addEventListener('ended', () => fail(new Error('Camera unplugged')))
       video.muted = true

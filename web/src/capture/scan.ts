@@ -11,6 +11,7 @@ const STEADY_SECONDS = 2.5 // in position this long before recording starts; the
 const HINT_DELAY = 0.3 // s; ignore shorter lapses so that messages do not flicker
 const LIVE_INTERVAL = 0.1 // s between updates of the drawn signal
 export const MIN_MODEL_FPS = 18 // slower cameras lose the pulse shape: the model does no better than guessing
+const MIN_MODEL_SNR_DB = 10 // provisional: with 10 dB of added noise the model did no better than guessing
 
 /** The face outline on screen, as shares of the frame height, so it is a circle on any camera. */
 export const OUTLINE = { radius: 0.42, maxOffset: 0.15, minWidth: 0.28, maxWidth: 0.65 }
@@ -45,7 +46,8 @@ export async function analyze(samples: Sample[], source: Source): Promise<ScanRe
   const result = extractPulse(samples, source)
   if (!result.ok) return result
   const fps = (samples.length - 1) / (samples[samples.length - 1].t - samples[0].t)
-  const windows = fps >= MIN_MODEL_FPS ? modelWindows(result.pulse) : []
+  const goodEnough = fps >= MIN_MODEL_FPS && result.pulse.snrDb > MIN_MODEL_SNR_DB
+  const windows = goodEnough ? modelWindows(result.pulse) : []
   const estimates = []
   for (const window of windows) estimates.push(await estimate(window))
   return { ok: true, pulse: result.pulse, fps, pressure: estimates.length ? summarize(estimates) : null }
