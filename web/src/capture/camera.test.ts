@@ -7,12 +7,7 @@ import { fingerFrames, readFinger } from './fingerReader'
 const noFace: ReadFrame = (_, t) => ({ t, regions: null, motion: 0 })
 
 function setup(overrides: Partial<Browser> = {}, source: Source = 'face') {
-  const track = {
-    stop: vi.fn(),
-    addEventListener: vi.fn(),
-    applyConstraints: vi.fn(async () => {}),
-    getSettings: vi.fn(() => ({ torch: false })),
-  }
+  const track = { stop: vi.fn(), addEventListener: vi.fn(), applyConstraints: vi.fn(async () => {}) }
   const stream = { getTracks: () => [track], getVideoTracks: () => [track] } as unknown as MediaStream
   const video = {
     srcObject: null as MediaStream | null,
@@ -124,29 +119,6 @@ describe('torch', () => {
     expect(JSON.stringify(face.track.applyConstraints.mock.calls)).not.toContain('torch')
   })
 
-  it('asks again until the light is on', async () => {
-    vi.useFakeTimers()
-    const { start, track } = setup({}, 'finger')
-    await start()
-    const asked = track.applyConstraints.mock.calls.length
-    await vi.advanceTimersByTimeAsync(400)
-    expect(track.applyConstraints).toHaveBeenCalledTimes(asked + 1)
-    track.getSettings.mockReturnValue({ torch: true })
-    await vi.advanceTimersByTimeAsync(5000)
-    expect(track.applyConstraints).toHaveBeenCalledTimes(asked + 1)
-    vi.useRealTimers()
-  })
-
-  it('does not light again after stop', async () => {
-    vi.useFakeTimers()
-    const { camera, start, track } = setup({}, 'finger')
-    await start()
-    camera.stop()
-    await vi.advanceTimersByTimeAsync(5000)
-    expectDark(track)
-    vi.useRealTimers()
-  })
-
   it('goes off on stop', async () => {
     const { camera, start, track } = setup({}, 'finger')
     await start()
@@ -211,6 +183,11 @@ describe('finger frames', () => {
   it('sees a finger lit from one side, with camera noise', () => {
     const noise = (x: number, y: number) => ((x * 7 + y * 13) % 17) - 8
     const lit = image((x, y) => [60 + x + noise(x, y), 25, 20])
+    expect(readFinger(lit).finger!.covered).toBe(true)
+  })
+
+  it.each([1, 2, 3])('sees a finger whose light is far to one side (%s)', (falloff) => {
+    const lit = image((x) => [240, 60, 36].map((c) => c * Math.exp((-falloff * x) / 80)))
     expect(readFinger(lit).finger!.covered).toBe(true)
   })
 

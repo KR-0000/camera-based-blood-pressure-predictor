@@ -4,7 +4,11 @@ import { primaryButton } from '../button'
 import type { ScanKind } from './words'
 
 const STEPS: Record<ScanKind, string[]> = {
-  finger: ['Cover the back camera and light.', 'Press gently.', 'Hold still for 15 seconds.'],
+  finger: [
+    'Slide a fingertip over the back cameras until the circle on screen is all red.',
+    'Keep it next to the light. You do not have to cover the light.',
+    'Press gently and hold still for 15 seconds.',
+  ],
   webcam: [
     'Cover the webcam with your fingertip.',
     'Shine a bright light on the back of your finger.',

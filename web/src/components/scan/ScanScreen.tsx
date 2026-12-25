@@ -84,14 +84,13 @@ export function ScanScreen({ kind }: { kind: ScanKind }) {
         {source === 'face' ? (
           <FaceCircle video={video} hidden={!on} lit={lit} progress={progress} />
         ) : (
-          <video ref={video} muted playsInline aria-hidden="true" className="pointer-events-none absolute size-px opacity-0" />
+          <FingerDial video={video} hidden={!on} progress={progress} />
         )}
 
         {state.step === 'ready' && <ReadyScreen kind={kind} onStart={start} />}
 
         {on && (
           <>
-            {source === 'finger' && <FingerDial progress={progress} hint={update?.hint} />}
             <p className="min-h-[27px] text-ink-2 tabular-nums">
               {recording && `${Math.ceil(update.secondsLeft)} seconds left`}
             </p>

@@ -11,7 +11,9 @@ const CEILING = 254 // of 255; a pixel here may have lost its pulse
 // Light through a finger is red whatever the skin tone, with or without a flash. Skin seen from
 // outside has red only about 1.3 times green.
 const RED_OVER_OTHERS = 1.5
-const MAX_VARIATION = 0.35 // spread of red across the frame, as a share of its mean
+// Spread of red across the frame, as a share of its mean. Loose, because on many phones the light
+// sits to one side of the lens, so one side of the finger is far brighter.
+const MAX_VARIATION = 0.7
 // A finger on the lens is far out of focus, so brightness changes gently. A lamp in a room does not.
 const BLOCK = 4 // pixels; averaging a block hides camera noise
 const MAX_STEP = 0.3 // change of red between neighboring blocks, as a share of the mean

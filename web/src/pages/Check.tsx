@@ -93,7 +93,7 @@ export default function Check() {
   return (
     <Page className="items-center gap-3 py-3 text-center">
       <h1 className="text-[23px]">Camera check</h1>
-      <p>Press Start and cover the back camera and light, as in a normal scan. Keep still until it stops.</p>
+      <p>Press Start and slide a fingertip over the back cameras until the picture is all red. Keep still until it stops.</p>
       <video ref={video} muted playsInline className="h-[120px] w-[160px] bg-line object-cover" />
       {left === null ? (
         <button className={primaryButton} onClick={start}>

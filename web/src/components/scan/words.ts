@@ -19,8 +19,8 @@ const HINTS: Record<Hint, string> = {
   'off-center': 'Move into the circle',
   'too-far': 'Come closer',
   'too-close': 'Move back a little',
-  'no-finger': 'Cover the camera and light fully',
-  'finger-dark': 'Too dark. Cover the light too',
+  'no-finger': 'Slide your finger until the circle is all red',
+  'finger-dark': 'Too dark. Move your finger closer to the light',
   'too-dark': 'Too dark',
   'too-bright': 'Press more gently',
   movement: 'Hold still',
@@ -46,7 +46,7 @@ export function liveMessage(kind: ScanKind, { hint }: ScanUpdate, hasRecorded: b
   }
   if (!hint) return calm('Hold still')
   if (hint === 'no-finger' && !hasRecorded)
-    return calm(kind === 'webcam' ? 'Cover the webcam with your fingertip' : 'Cover the back camera and light')
+    return calm(kind === 'webcam' ? 'Cover the webcam with your fingertip' : HINTS['no-finger'])
   if (kind === 'webcam') return fix(WEBCAM_HINTS[hint] ?? HINTS[hint])
   // In the dark a phone's flash is what is missing.
   return fix(kind === 'finger' && hint === 'too-dark' ? HINTS['finger-dark'] : HINTS[hint])
@@ -56,7 +56,7 @@ const WEAK = 'We could not read a clear pulse'
 
 export function rejection(kind: ScanKind, reason: Problem): Words {
   const advice: Record<ScanKind, string> = {
-    finger: 'Rest your hand on a table, cover the camera and light, and press gently.',
+    finger: 'Rest your hand on a table, keep the circle red and press gently.',
     webcam: 'Rest your hand on a table, cover the whole webcam and keep a bright light on your finger.',
     face: 'Sit facing a lamp or a window, rest your elbows on a table and hold still.',
   }
@@ -71,7 +71,7 @@ export function rejection(kind: ScanKind, reason: Problem): Words {
     'no-finger': {
       title: 'Your finger came off the camera',
       advice: pick(
-        'Keep the camera and light covered until the ring is full.',
+        'Keep the circle red until the ring is full.',
         'Keep the whole webcam covered until the ring is full.',
         '',
       ),
@@ -79,7 +79,7 @@ export function rejection(kind: ScanKind, reason: Problem): Words {
     'too-dark': {
       title: 'It was too dark',
       advice: pick(
-        'Cover the light as well as the camera.',
+        'Keep your fingertip next to the light.',
         'Shine a bright light on the back of your finger.',
         'Turn on a lamp in front of you and try again.',
       ),
