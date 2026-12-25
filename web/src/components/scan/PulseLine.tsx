@@ -11,7 +11,7 @@ export function PulseLine({ values }: { values: ArrayLike<number> }) {
           .join('')
 
   return (
-    <svg viewBox="0 0 360 80" preserveAspectRatio="none" aria-hidden="true" className="h-20 w-full phone:h-14">
+    <svg viewBox="0 0 360 80" preserveAspectRatio="none" aria-hidden="true" className="h-20 w-full phone:h-14 squat:h-10">
       <path
         d={path}
         className="fill-none stroke-pulse stroke-[2.4] [stroke-linejoin:round] [vector-effect:non-scaling-stroke]"

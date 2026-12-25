@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { FilmPoster } from '../art/FilmPlayer'
 import { Loop } from '../art/Loop'
+import { Avatar } from '../components/examples/Avatar'
+import { PEOPLE } from '../components/examples/people'
 import { BuiltBy } from '../components/Credits'
 import { FilmDialog } from '../components/FilmDialog'
 import { FaceIcon, FingerIcon, PlayIcon } from '../components/Icons'
@@ -44,24 +45,29 @@ export default function Home() {
           <div className="mt-5 grid gap-3 short:mt-3 short:gap-2.5 phone:mt-[clamp(8px,1.6vh,16px)] phone:gap-2">
             <button
               className="flex w-full items-center gap-[18px] rounded-[10px] bg-main p-3 text-left text-white transition-colors hover:bg-main-dark short:px-2.5 short:py-2 phone:gap-3 phone:px-2.5 phone:py-2"
-              onClick={() => setDialog('film')}
+              onClick={() => (location.hash = '#/examples')}
             >
               <span
                 aria-hidden="true"
-                className="relative aspect-video w-[136px] flex-none overflow-hidden rounded-md bg-[#e7eff6] phone:w-[88px] [&>svg]:size-full"
+                className="flex -space-x-4 rounded-md phone:-space-x-6 [&>svg]:border-2 [&>svg]:border-main"
               >
-                <FilmPoster />
-                <i className="absolute top-1/2 left-1/2 flex size-[38px] -translate-1/2 items-center justify-center rounded-full bg-white text-main phone:size-7">
-                  <PlayIcon className="size-[17px]" />
-                </i>
+                {PEOPLE.slice(0, 3).map((person) => (
+                  <Avatar key={person.id} person={person} />
+                ))}
               </span>
               <span>
-                <b className="block text-[23px] leading-tight font-semibold phone:text-[18px]">Watch a short example</b>
+                <b className="block text-[23px] leading-tight font-semibold phone:text-[18px]">See real predictions</b>
                 <small className="mt-0.5 block text-[16px] leading-[1.35] phone:text-[14px]">
-                  See a fictional person try it. No camera needed.
+                  Real recordings, compared with the measured pressure. No camera needed.
                 </small>
               </span>
             </button>
+            <TryButton
+              icon={<PlayIcon className="size-[26px]" />}
+              title="Watch demo"
+              detail="From fingertip to prediction in 22 seconds"
+              onClick={() => setDialog('film')}
+            />
             <div className="grid grid-cols-2 gap-3 phone:grid-cols-1 phone:gap-2">
               <TryButton
                 icon={<FingerIcon className="size-[26px]" />}

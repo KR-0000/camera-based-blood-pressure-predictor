@@ -10,7 +10,7 @@ interface Props {
 export function FilmDialog({ onClose, onTryFinger, onExamples }: Props) {
   return (
     <Dialog
-      label="A short example"
+      label="Demo"
       onClose={onClose}
       // As wide as fits while the 16:9 picture and its controls stay on screen.
       className="w-[min(960px,calc(100vw-24px),calc((100dvh-150px)*16/9+32px))] [&>div]:px-4 [&>div]:pb-4 phone:[&>div]:px-2"

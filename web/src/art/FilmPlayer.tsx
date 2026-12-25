@@ -11,18 +11,6 @@ const LABEL =
 const control = 'min-h-10 min-w-10 rounded-lg px-2 text-[15px] text-ink-2 hover:bg-second'
 const clock = (seconds: number) => `0:${String(Math.floor(seconds)).padStart(2, '0')}`
 
-/** The still used on the button that opens the film. */
-export function FilmPoster() {
-  return (
-    <svg
-      className="size-full font-sans"
-      viewBox={BOX}
-      aria-hidden="true"
-      dangerouslySetInnerHTML={{ __html: filmFrame(POSTER_TIME, null) }}
-    />
-  )
-}
-
 export function FilmPlayer({ onTryFinger, onExamples }: { onTryFinger: () => void; onExamples: () => void }) {
   const still = useReducedMotion()
   const recording = useRecording()
@@ -73,11 +61,11 @@ export function FilmPlayer({ onTryFinger, onExamples }: { onTryFinger: () => voi
         )}
         {started && time >= ENDING_TIME && (
           <div className="absolute top-[60%] right-[4%] left-[56%] flex flex-col gap-2.5 phone:static phone:p-2.5">
-            <button type="button" className={primaryButton} onClick={onTryFinger}>
-              Try it with your finger
+            <button type="button" className={primaryButton} onClick={onExamples}>
+              See real examples
             </button>
-            <button type="button" className={secondaryButton} onClick={onExamples}>
-              See more examples
+            <button type="button" className={secondaryButton} onClick={onTryFinger}>
+              Try it with your finger
             </button>
           </div>
         )}

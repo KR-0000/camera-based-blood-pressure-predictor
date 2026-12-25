@@ -202,14 +202,14 @@ describe('finger frames', () => {
     expect(readFinger(image(color)).finger!.covered).toBe(false)
   })
 
-  it('measures color in three strips of the center, and the clipped share', () => {
-    // The border is blue and must not count; red is clipped in the left half.
+  it('measures color in 4 x 3 patches of the center', () => {
+    // The border is blue and must not count.
     const border = (x: number, y: number) => x < 16 || x >= 64 || y < 12 || y >= 48
     const reading = readFinger(
       image((x, y) => (border(x, y) ? [0, 0, 255] : [x < 40 ? 255 : 201, 60, 20])),
     )
-    expect(reading.regions!.map((c) => c.r)).toEqual([255, 228, 201])
-    expect(reading.finger!.clipped).toEqual({ r: 0.5, g: 0 })
+    const row = [255, 255, 201, 201]
+    expect(reading.regions!.map((c) => c.r)).toEqual([...row, ...row, ...row])
   })
 
   it('calls a sudden brightness jump motion', () => {

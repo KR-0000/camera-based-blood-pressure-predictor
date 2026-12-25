@@ -75,7 +75,6 @@ export function fingerScene({
       return { r: channel(red, 1, 0), g: channel(green, 1.5, 1), b: 30 }
     }
     const regions: [Color, Color, Color] = [strip(), strip(), strip()]
-    const clipped = { r: red >= 255 ? 1 : 0, g: green >= 255 ? 1 : 0 }
-    return { t, regions, motion: 0.05 * uniform(), finger: { covered: true, clipped } }
+    return { t, regions, motion: 0.05 * uniform(), finger: { covered: true } }
   })
 }

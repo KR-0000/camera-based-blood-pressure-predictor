@@ -7,7 +7,7 @@ interface Props {
 /** A ring that fills while recording, around the live picture, so it is clear which lens to cover. */
 export function FingerDial({ video, hidden, progress }: Props) {
   return (
-    <div className={`relative aspect-square w-[min(220px,28vh)] phone:w-[min(180px,24vh)] ${hidden ? 'hidden' : ''}`}>
+    <div className={`relative aspect-square w-[min(220px,21vh)] phone:w-[min(180px,24vh)] squat:w-[116px] ${hidden ? 'hidden' : ''}`}>
       <svg viewBox="0 0 120 120" aria-hidden="true" className="size-full -rotate-90 fill-none stroke-[6]">
         <circle cx="60" cy="60" r="52" className="stroke-line" />
         <circle

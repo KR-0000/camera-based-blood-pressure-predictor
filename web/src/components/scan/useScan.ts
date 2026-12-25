@@ -1,8 +1,8 @@
 // Follows one visit to a scan screen: ready, camera on, working out the result, and what went wrong.
 import { useEffect, useRef, useState } from 'react'
 import type { CameraError } from '../../capture/camera'
-import { analyze, createScan, type ScanResult, type ScanUpdate } from '../../capture/scan'
-import type { Sample, Source } from '../../signal/pulse'
+import { analyze, createScan, type Look, type ScanResult, type ScanUpdate } from '../../capture/scan'
+import type { Source } from '../../signal/pulse'
 
 export type ScanState =
   | { step: 'ready' }
@@ -13,7 +13,7 @@ export type ScanState =
   | { step: 'done'; result: ScanResult }
   | { step: 'camera-problem'; problem: CameraError | 'insecure' }
   | { step: 'left-tab' }
-  | { step: 'model-failed'; samples: Sample[] }
+  | { step: 'model-failed'; look: Look }
 
 export function useScan(source: Source) {
   const [state, setState] = useState<ScanState>({ step: 'ready' })
@@ -28,16 +28,15 @@ export function useScan(source: Source) {
     camera.current?.stop()
   }
 
-  async function work(samples: Sample[]) {
+  async function work(look: Look) {
     const current = attempt.current
     setState({ step: 'analyzing' })
     await new Promise((done) => setTimeout(done, 50)) // let the message appear before the heavy work
     try {
-      const result = await analyze(samples, source)
+      const result = await analyze(look)
       if (current === attempt.current) setState({ step: 'done', result })
     } catch {
-      // The pulse reading itself cannot throw on real samples; loading or running the model can.
-      if (current === attempt.current) setState({ step: 'model-failed', samples })
+      if (current === attempt.current) setState({ step: 'model-failed', look })
     }
   }
 
@@ -57,9 +56,9 @@ export function useScan(source: Source) {
           update,
           hasRecorded: update.phase === 'recording' || (before.step === 'live' && before.hasRecorded),
         })),
-      onRecorded: (samples) => {
+      onRecorded: (look) => {
         cameraOn.current = false
-        void work(samples)
+        void work(look)
       },
       onError: (problem) => {
         cameraOn.current = false

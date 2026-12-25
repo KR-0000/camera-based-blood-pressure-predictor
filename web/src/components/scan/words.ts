@@ -19,7 +19,7 @@ const HINTS: Record<Hint, string> = {
   'off-center': 'Move into the circle',
   'too-far': 'Come closer',
   'too-close': 'Move back a little',
-  'no-finger': 'Slide your finger until the circle is all red',
+  'no-finger': 'Slide your finger until the circle is bright red',
   'finger-dark': 'Too dark. Move your finger closer to the light',
   'too-dark': 'Too dark',
   'too-bright': 'Press more gently',
@@ -35,7 +35,7 @@ const WEBCAM_HINTS: Partial<Record<Hint, string>> = {
 }
 
 /** The one message shown while the camera is on, and whether it asks for something to be fixed. */
-export function liveMessage(kind: ScanKind, { hint }: ScanUpdate, hasRecorded: boolean) {
+export function liveMessage(kind: ScanKind, { hint, phase, secondsLeft }: ScanUpdate, hasRecorded: boolean) {
   const calm = (text: string) => ({ text, warn: false })
   const fix = (text: string) => ({ text, warn: true })
 
@@ -44,7 +44,7 @@ export function liveMessage(kind: ScanKind, { hint }: ScanUpdate, hasRecorded: b
       return hasRecorded ? fix('Move back into the circle') : calm('Move into the circle')
     if (hint === 'too-bright') return fix('Too bright. Turn away from the light')
   }
-  if (!hint) return calm('Hold still')
+  if (!hint) return calm(phase === 'recording' && !secondsLeft ? 'Keep holding still' : 'Hold still')
   if (hint === 'no-finger' && !hasRecorded)
     return calm(kind === 'webcam' ? 'Cover the webcam with your fingertip' : HINTS['no-finger'])
   if (kind === 'webcam') return fix(WEBCAM_HINTS[hint] ?? HINTS[hint])
@@ -56,7 +56,7 @@ const WEAK = 'We could not read a clear pulse'
 
 export function rejection(kind: ScanKind, reason: Problem): Words {
   const advice: Record<ScanKind, string> = {
-    finger: 'Rest your hand on a table, keep the circle red and press gently.',
+    finger: 'Rest your hand on a table, keep the circle bright red and press gently.',
     webcam: 'Rest your hand on a table, cover the whole webcam and keep a bright light on your finger.',
     face: 'Sit facing a lamp or a window, rest your elbows on a table and hold still.',
   }

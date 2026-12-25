@@ -1,7 +1,7 @@
 // Temporary and not linked from anywhere: shows what a phone's camera reports while a finger covers it.
 import { useEffect, useRef, useState } from 'react'
 import { createCamera } from '../capture/camera'
-import { primaryButton } from '../components/button'
+import { primaryButton, secondaryButton } from '../components/button'
 import { Page } from '../components/Page'
 import { PulseLine } from '../components/scan/PulseLine'
 import { extractPulse, livePulse, type Sample } from '../signal/pulse'
@@ -32,16 +32,29 @@ function describe(samples: Sample[]) {
   }
   const share = (test: (s: Sample) => boolean) => `${Math.round((100 * samples.filter(test).length) / samples.length)}%`
   const last = samples[samples.length - 1]
-  const color = (c: 'r' | 'g' | 'b') => last.regions!.map((region) => region[c].toFixed(0)).join(',')
+  const color = (c: 'r' | 'g' | 'b') => last.regions!.map((region) => region[c].toFixed(0)).join(' ')
   const gap = Math.max(0, ...samples.slice(1).map((s, i) => s.t - samples[i].t))
   return [
     `result: ${outcome(samples)}`,
     `if covered: ${outcome(samples.map((s) => ({ ...s, finger: { ...s.finger!, covered: true } })))}`,
     `covered ${share((s) => s.finger!.covered)}, moving ${share((s) => s.motion > 1.5)}`,
     `fps ${((samples.length - 1) / (last.t - samples[0].t)).toFixed(1)}, longest gap ${gap.toFixed(2)} s`,
-    `r ${color('r')}  g ${color('g')}  b ${color('b')}`,
-    `clipped r ${last.finger!.clipped.r.toFixed(2)} g ${last.finger!.clipped.g.toFixed(2)}`,
+    `r ${color('r')}`,
+    `g ${color('g')}`,
   ].join('\n')
+}
+
+/** Hand the average colors over time to the phone's share menu, or save them as a file. No pictures. */
+async function share(report: string, samples: Sample[]) {
+  const rows = samples.map(({ t, motion, regions }) =>
+    [t.toFixed(4), motion.toFixed(4), ...regions!.flatMap((c) => [c.r, c.g, c.b].map((v) => v.toFixed(3)))].join(','),
+  )
+  const file = new File([`${report}\n\n${rows.join('\n')}\n`], 'camera-check.txt', { type: 'text/plain' })
+  if (navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file] }).catch(() => {})
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(file)
+  link.download = file.name
+  link.click()
 }
 
 function describeCamera(video: HTMLVideoElement) {
@@ -54,6 +67,7 @@ function describeCamera(video: HTMLVideoElement) {
 export default function Check() {
   const video = useRef<HTMLVideoElement>(null)
   const camera = useRef<ReturnType<typeof createCamera>>(null)
+  const recorded = useRef<Sample[]>([])
   const [left, setLeft] = useState<number | null>(null)
   const [text, setText] = useState('')
   const [pulse, setPulse] = useState<ArrayLike<number>>([])
@@ -64,6 +78,7 @@ export default function Check() {
     setText('')
     setPulse([])
     const samples: Sample[] = []
+    recorded.current = samples
     let shown = 0
     camera.current = createCamera(
       'finger',
@@ -101,6 +116,11 @@ export default function Check() {
         </button>
       ) : (
         <p>{left} seconds left</p>
+      )}
+      {text && recorded.current.length > 0 && (
+        <button className={secondaryButton} onClick={() => void share(text, recorded.current)}>
+          Send the numbers
+        </button>
       )}
       <PulseLine values={pulse} />
       <pre className="max-w-full text-left text-[10px] leading-[1.4] whitespace-pre-wrap">{text}</pre>

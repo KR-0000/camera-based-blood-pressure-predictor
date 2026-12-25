@@ -62,6 +62,24 @@ describe('finger color', () => {
   })
 })
 
+describe('a finger lit from one side', () => {
+  /** Patches from too bright on the left to nearly black on the right. */
+  const lit = (levels: number[]) => {
+    const scenes = levels.map((red, i) => fingerScene({ red, green: red / 4, seed: i + 1 }))
+    return scenes[0].map((s, k) => ({ ...s, regions: scenes.map((patches) => patches[k].regions![0]) }))
+  }
+
+  it('is read from the part between too bright and too dark', () => {
+    const result = extractPulse(lit([300, 300, 240, 190, 150, 110, 80, 60, 20, 10]), 'finger')
+    expect(result.ok && Math.abs(result.pulse.bpm - 72) <= 2).toBe(true)
+  })
+
+  it('is asked to move when most of it is dark', () => {
+    const samples = lit([300, 240, 120, 25, 15, 10, 8, 5])
+    expect(lightProblem({ ...samples[0], regions: samples[0].regions!.slice(1) })).toBe('too-dark')
+  })
+})
+
 describe('finger rejections', () => {
   it('names a missing finger', () => {
     const lift = (from: number, to: number) =>

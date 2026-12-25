@@ -29,7 +29,7 @@ Three things to know about these numbers:
 
 ## How it works
 
-1. **Read the pulse.** The browser averages the color of the skin in every video frame for 15 seconds. Each heartbeat changes it slightly.
+1. **Read the pulse.** The browser averages the color of the skin in every video frame for 15 seconds, or longer if the pulse is not clear yet. Each heartbeat changes it slightly.
 2. **Check it.** Weak, shaky or badly lit recordings are rejected, with one tip for the next try. Heart rate needs no machine learning.
 3. **Clean it.** A band-pass filter keeps 0.5 to 8 Hz. The networks read the filtered pulse, its slope and its curvature.
 4. **Predict.** A ResNet (61,042 parameters) and a short CNN (13,378) each predict both pressures, and the website mixes their answers 86% to 14%.

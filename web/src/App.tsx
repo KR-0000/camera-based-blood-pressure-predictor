@@ -14,7 +14,7 @@ import { useRoute, type Route } from './useRoute'
 
 const PAGES: Record<Route, { title: string; Page: () => React.ReactNode }> = {
   '': { title: '', Page: Home },
-  examples: { title: 'Examples', Page: Examples },
+  examples: { title: 'Real examples', Page: Examples },
   how: { title: 'How it works', Page: HowItWorks },
   about: { title: 'About', Page: About },
   finger: { title: 'Finger', Page: Finger },

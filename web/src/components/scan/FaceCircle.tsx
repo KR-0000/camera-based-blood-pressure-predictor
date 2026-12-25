@@ -1,15 +1,18 @@
 import { useId, useState } from 'react'
-import { OUTLINE } from '../../capture/scan'
+import { OUTLINE, type ScanUpdate } from '../../capture/scan'
 
 interface Props {
   video: React.Ref<HTMLVideoElement>
   hidden: boolean
   lit: boolean // recording: everything outside the circle turns plain white
   progress: number // 0 to 100
+  face: ScanUpdate['face'] | undefined
 }
 
+const BOX = { width: 1.2, height: 1.5 } // around the face, in face widths
+
 /** The visitor's own mirrored camera picture with the circle their face goes in. */
-export function FaceCircle({ video, hidden, lit, progress }: Props) {
+export function FaceCircle({ video, hidden, lit, progress, face }: Props) {
   const [frame, setFrame] = useState({ width: 640, height: 480 })
   const mask = useId()
 
@@ -54,6 +57,20 @@ export function FaceCircle({ video, hidden, lit, progress }: Props) {
           fill="#fff"
           fillOpacity={lit ? 1 : 0.86}
         />
+        {/* where the face is detected; the short glide hides the jitter from frame to frame */}
+        {face && (
+          <rect
+            x={(-BOX.width / 2) * face.width * height}
+            y={(-BOX.height / 2) * face.width * height}
+            width={BOX.width * face.width * height}
+            height={BOX.height * face.width * height}
+            rx={height / 30}
+            fill="none"
+            strokeWidth={height / 140}
+            className="stroke-white transition-transform duration-150 ease-out [filter:drop-shadow(0_0_2px_rgb(14_35_72/0.7))]"
+            style={{ transform: `translate(${shownWidth / 2 - face.x * height}px, ${(face.y + 0.5) * height}px)` }}
+          />
+        )}
         <circle {...circle} fill="none" className="stroke-main" strokeWidth={height / 90} />
         <circle
           {...circle}

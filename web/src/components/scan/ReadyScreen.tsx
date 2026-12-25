@@ -14,7 +14,7 @@ const STEPS: Record<ScanKind, string[]> = {
     'Shine a bright light on the back of your finger.',
     'Hold still for 15 seconds.',
   ],
-  face: ['Face the screen.', 'Fill the circle with your face, not your hair.'],
+  face: ['Face the screen.', 'Fill the circle with your face. A box shows where it is detected.'],
 }
 
 const faceLight = (phone: boolean) =>

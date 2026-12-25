@@ -13,14 +13,13 @@ export type Source = 'face' | 'finger'
 
 export interface Sample {
   t: number // seconds
-  // Face: forehead, left cheek, right cheek; null without a face. Finger: three strips of the frame.
+  // Face: forehead, left cheek, right cheek; null without a face. Finger: patches of the frame.
   regions: Color[] | null
   // Face only: its center from the middle of the frame, and its width, as shares of the frame height.
   face?: { x: number; y: number; width: number }
   // Face: speed of its center, in face widths per second. Finger: brightness change per second.
   motion: number
-  // Finger only: is the lens covered, and what share of pixels is at the camera's ceiling?
-  finger?: { covered: boolean; clipped: { r: number; g: number } }
+  finger?: { covered: boolean } // finger only: is it on the lens?
 }
 
 export type Problem =
@@ -47,8 +46,10 @@ const MIN_FPS = 8 // just over twice the fastest heart rate (3.5 Hz); enough for
 const MIN_SECONDS = 10 // shorter than this and the heart rate is too coarse
 const MAX_LOST = 0.1 // share of frames without a face or finger
 const MIN_BRIGHTNESS = 50 // of 255; below this, sensor noise swamps a change of under 1%
-export const MIN_FINGER_RED = 40 // light through a finger is mostly red, so only red says if it is enough
-const MAX_CLIPPED = 0.1 // share of pixels at the ceiling before a color loses the pulse
+const MIN_FINGER_RED = 60 // light through a finger is mostly red, so only red says if it is enough
+const MIN_LEVEL = { r: 40, g: 8 } // a finger patch darker than this is mostly noise
+const MAX_LEVEL = 245 // one brighter than this touches the camera's ceiling, which cuts the pulse off
+const MIN_PATCHES = 0.5 // share of finger patches that must be usable: neither too dark nor too bright
 // More than maxMoving of all frames above maxSpeed spoils a recording. For a face, landmark jitter
 // stays well below the limit. A finger shifting or pressing makes brief brightness jumps, far faster
 // than a 3% pulse at 210 BPM can change.
@@ -62,7 +63,7 @@ const MAX_HZ = 3.5 // 210 BPM
 const MIN_SNR_DB = 0 // the pulse must hold at least as much power as everything else together
 const MAX_RIVAL = 0.5 // a real pulse stands out: no other rhythm may have more than this share of its power
 const REGION_TOLERANCE = 5 // BPM
-const MIN_REGIONS = 2 // finger strips, of 3, that must agree with the combined rate
+const MIN_AGREEING = 0.6 // share of the used finger patches that must agree with the combined rate
 const STEP = 0.02 // Hz between spectrum points
 const PEAK_TOLERANCE = 0.1 // relative difference allowed between spectrum and peak spacing
 
@@ -158,16 +159,27 @@ function dips(values: Float64Array): Float64Array {
 export const isVisible = (s: Sample) => s.regions !== null && s.finger?.covered !== false
 const visible = (samples: Sample[]) => samples.filter(isVisible)
 
-/** Red carries a finger pulse unless it is clipped; green is the other candidate. */
-const usableColors = (seen: Sample[]) =>
-  (['r', 'g'] as const).filter((c) => median(seen.map((s) => s.finger!.clipped[c])) <= MAX_CLIPPED)
+const usable = (level: number, c: 'r' | 'g') => level >= MIN_LEVEL[c] && level <= MAX_LEVEL
+
+/**
+ * The finger patches worth reading in red and in green. A light beside the lens leaves one side of the
+ * finger too bright and the other too dark, but the part between them still holds the pulse.
+ * A color with too few good patches is left out.
+ */
+function usablePatches(seen: Sample[]) {
+  const patches = seen[0].regions!.map((_, i) => i)
+  return (['r', 'g'] as const)
+    .map((c) => ({ c, levels: patches.map((i) => median(seen.map((s) => s.regions![i][c]))) }))
+    .map(({ c, levels }) => ({ c, levels, patches: patches.filter((i) => usable(levels[i], c)) }))
+    .filter((color) => color.patches.length >= MIN_PATCHES * patches.length)
+}
 
 const average = (signals: Float64Array[]) => signals[0].map((_, i) => mean(signals.map((s) => s[i])))
 
 /**
  * The pulse of each region, on the even time grid. Needs at least two visible frames.
- * A face combines its colors (POS); a finger uses whichever single color shows the clearer pulse.
- * Empty if both finger colors are clipped.
+ * A face combines its colors (POS); a finger uses whichever single color shows the clearer pulse,
+ * with bright patches counting for more because they are less noisy. Empty if no color is usable.
  */
 function regionPulses(samples: Sample[], source: Source): Float64Array[] {
   const seen = visible(samples)
@@ -177,8 +189,9 @@ function regionPulses(samples: Sample[], source: Source): Float64Array[] {
   if (source === 'face')
     return seen[0].regions!.map((_, region) => pos(color(region, 'r'), color(region, 'g'), color(region, 'b')))
 
-  const candidates = usableColors(seen).map((c) => {
-    const regions = [0, 1, 2].map((region) => dips(color(region, c)))
+  const candidates = usablePatches(seen).map(({ c, levels, patches }) => {
+    const typical = mean(patches.map((i) => levels[i]))
+    const regions = patches.map((i) => dips(color(i, c)).map((v) => (v * levels[i]) / typical))
     return { regions, snrDb: analyzeSpectrum(average(regions)).snrDb }
   })
   return candidates.sort((a, b) => b.snrDb - a.snrDb)[0]?.regions ?? []
@@ -268,7 +281,9 @@ export function lightProblem({ regions, finger }: Sample): 'too-dark' | 'too-bri
   if (!regions) return null
   if (!finger) return brightness(regions) < MIN_BRIGHTNESS ? 'too-dark' : null
   if (mean(regions.map((c) => c.r)) < MIN_FINGER_RED) return 'too-dark'
-  return Math.min(finger.clipped.r, finger.clipped.g) > MAX_CLIPPED ? 'too-bright' : null
+  const good = regions.filter((color) => usable(color.r, 'r') || usable(color.g, 'g')).length
+  if (good >= MIN_PATCHES * regions.length) return null
+  return regions.some((color) => color.r > MAX_LEVEL) ? 'too-bright' : 'too-dark'
 }
 
 /** The first thing wrong with the recording itself, before looking for a pulse in it. */
@@ -286,16 +301,16 @@ function recordingProblem(samples: Sample[], source: Source): Problem | null {
   if (seen.length < (1 - MAX_LOST) * samples.length || largestGap(ends) > MAX_GAP)
     return source === 'face' ? 'face-lost' : 'no-finger'
   if (source === 'face' && median(seen.map((s) => brightness(s.regions!))) < MIN_BRIGHTNESS) return 'too-dark'
-  if (source === 'finger' && !usableColors(seen).length) return 'too-bright'
+  if (source === 'finger' && !usablePatches(seen).length) return 'too-bright'
   const { maxSpeed, maxMoving } = MOTION[source]
   if (samples.filter((s) => s.motion > maxSpeed).length > maxMoving * samples.length) return 'movement'
   return null
 }
 
 /** A finger's color drifts slowly, which can look like a slow pulse, so its rate is checked twice more. */
-function fingerRateAgrees(values: Float64Array, strips: Float64Array[], bpm: number) {
-  const agreeing = strips.filter((s) => Math.abs(analyzeSpectrum(s).bpm - bpm) <= REGION_TOLERANCE)
-  return agreeing.length >= MIN_REGIONS && Math.abs(peakRate(values, bpm) - bpm) <= PEAK_TOLERANCE * bpm
+function fingerRateAgrees(values: Float64Array, patches: Float64Array[], bpm: number) {
+  const agreeing = patches.filter((s) => Math.abs(analyzeSpectrum(s).bpm - bpm) <= REGION_TOLERANCE)
+  return agreeing.length >= MIN_AGREEING * patches.length && Math.abs(peakRate(values, bpm) - bpm) <= PEAK_TOLERANCE * bpm
 }
 
 export function extractPulse(samples: Sample[], source: Source = 'face'): PulseResult {

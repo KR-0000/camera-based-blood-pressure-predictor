@@ -1,12 +1,19 @@
 // One scan from start to finish: help the visitor get into position, record 15 seconds, then predict.
+// If the first 15 seconds hold no clear pulse, keep recording and use the clearest 15 seconds instead.
 import { estimate } from '../signal/model'
 import {
   extractPulse, isVisible, lightProblem, livePulse, MAX_GAP, modelWindows, MOTION, summarize,
-  type Problem, type Pulse, type Sample, type Source,
+  type Problem, type Pulse, type PulseResult, type Sample, type Source,
 } from '../signal/pulse'
 import { createCamera, type CameraError } from './camera'
 
 export const RECORD_SECONDS = 15
+const MAX_SECONDS = 35 // give up after this long
+const LOOK_INTERVAL = 1 // s between looks for a clear pulse, once there are 15 seconds
+// Noise looks like a pulse now and then. Over many looks that would add up, so a pulse that never
+// becomes clear must at least show the same heart rate again and again.
+const MIN_AGREEING_LOOKS = 4
+const LOOK_TOLERANCE = 4 // BPM
 const STEADY_SECONDS = 2.5 // in position this long before recording starts, so brightness can settle
 const HINT_DELAY = 0.3 // s; ignore shorter lapses so that messages do not flicker
 const LIVE_INTERVAL = 0.1 // s between updates of the drawn signal
@@ -24,7 +31,8 @@ export type Hint = PositionHint | QualityHint
 
 export interface ScanUpdate {
   phase: 'positioning' | 'recording'
-  secondsLeft: number // of the recording
+  secondsLeft: number // of the recording; 0 while it goes on to find a clearer pulse
+  face: Sample['face'] | null // where the face is, to draw a box around it
   hint: Hint | null
   live: Float64Array // the last few seconds of signal, to draw
 }
@@ -44,11 +52,35 @@ export function positionHint({ regions, face, finger }: Sample): PositionHint | 
   return Math.hypot(face.x, face.y) > OUTLINE.maxOffset ? 'off-center' : null
 }
 
-export async function analyze(samples: Sample[], source: Source): Promise<ScanResult> {
-  const result = extractPulse(samples, source)
+const frameRate = (samples: Sample[]) => (samples.length - 1) / (samples[samples.length - 1].t - samples[0].t)
+
+/** Clear enough for a blood pressure, not only a heart rate? */
+const clearEnough = (samples: Sample[], pulse: Pulse) =>
+  frameRate(samples) >= MIN_MODEL_FPS && pulse.snrDb > MIN_MODEL_SNR_DB
+
+/** One look at the last 15 seconds of a recording. */
+export interface Look {
+  samples: Sample[]
+  result: PulseResult
+}
+
+/** The clearest look whose heart rate other looks confirm; otherwise why the last one failed. */
+export function bestLook(looks: Look[]): Look {
+  const rates = looks.flatMap(({ result }) => (result.ok ? [result.pulse.bpm] : []))
+  const clearness = ({ result }: Look) => (result.ok ? result.pulse.snrDb : -Infinity)
+  const best = looks.reduce((a, b) => (clearness(b) > clearness(a) ? b : a))
+  if (best.result.ok) {
+    const { bpm } = best.result.pulse
+    if (rates.filter((rate) => Math.abs(rate - bpm) <= LOOK_TOLERANCE).length >= MIN_AGREEING_LOOKS) return best
+  }
+  const last = looks[looks.length - 1]
+  return last.result.ok ? { ...last, result: { ok: false, reason: 'weak-pulse' } } : last
+}
+
+export async function analyze({ samples, result }: Look): Promise<ScanResult> {
   if (!result.ok) return result
-  const fps = (samples.length - 1) / (samples[samples.length - 1].t - samples[0].t)
-  const goodEnough = fps >= MIN_MODEL_FPS && result.pulse.snrDb > MIN_MODEL_SNR_DB
+  const fps = frameRate(samples)
+  const goodEnough = clearEnough(samples, result.pulse)
   const windows = goodEnough ? modelWindows(result.pulse) : []
   const estimates = []
   for (const window of windows) estimates.push(await estimate(window))
@@ -57,7 +89,7 @@ export async function analyze(samples: Sample[], source: Source): Promise<ScanRe
 
 interface Handlers {
   onUpdate: (update: ScanUpdate) => void
-  onRecorded: (samples: Sample[]) => void // the camera is already off; analyze() comes next
+  onRecorded: (look: Look) => void // the camera is already off; analyze() comes next
   onError: (error: CameraError) => void
 }
 
@@ -70,6 +102,7 @@ export function createScan(source: Source, { onUpdate, onRecorded, onError }: Ha
   let shownHint: Hint | null = null
   let live = new Float64Array()
   let drawnAt = 0
+  let looks: Look[] = []
 
   /** Show a hint once it has lasted a moment. */
   function settleHint(hint: Hint | null, t: number) {
@@ -90,6 +123,7 @@ export function createScan(source: Source, { onUpdate, onRecorded, onError }: Ha
       // A pulse with a hole in it cannot be used, so leaving the position starts the recording again.
       steadySince = null
       recording = []
+      looks = []
     }
 
     if (steadySince !== null && t - steadySince >= STEADY_SECONDS) recording.push(sample)
@@ -100,14 +134,21 @@ export function createScan(source: Source, { onUpdate, onRecorded, onError }: Ha
     }
 
     const recorded = recording.length ? t - recording[0].t : 0
-    if (recorded >= RECORD_SECONDS) {
-      camera.stop()
-      onRecorded(recording)
-      return
+    if (recorded >= RECORD_SECONDS + looks.length * LOOK_INTERVAL) {
+      const samples = recording.filter((s) => s.t >= t - RECORD_SECONDS)
+      const look = { samples, result: extractPulse(samples, source) }
+      looks.push(look)
+      const clear = look.result.ok && clearEnough(samples, look.result.pulse)
+      if (clear || recorded >= MAX_SECONDS) {
+        camera.stop()
+        onRecorded(clear ? look : bestLook(looks))
+        return
+      }
     }
     onUpdate({
       phase: recording.length ? 'recording' : 'positioning',
-      secondsLeft: RECORD_SECONDS - recorded,
+      secondsLeft: Math.max(0, RECORD_SECONDS - recorded),
+      face: sample.face ?? null,
       hint: shownHint,
       live,
     })

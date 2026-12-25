@@ -4,6 +4,7 @@ import { RECORD_SECONDS } from '../../capture/scan'
 import { primaryButton, secondaryButton } from '../button'
 import { BackIcon } from '../Icons'
 import { Page } from '../Page'
+import { ColorGuide } from './ColorGuide'
 import { FaceCircle } from './FaceCircle'
 import { FingerDial } from './FingerDial'
 import { Notice } from './Notice'
@@ -82,7 +83,7 @@ export function ScanScreen({ kind }: { kind: ScanKind }) {
 
         {/* the video must exist when Start is pressed, so it is never removed, only hidden */}
         {source === 'face' ? (
-          <FaceCircle video={video} hidden={!on} lit={lit} progress={progress} />
+          <FaceCircle video={video} hidden={!on} lit={lit} progress={progress} face={update?.face} />
         ) : (
           <FingerDial video={video} hidden={!on} progress={progress} />
         )}
@@ -92,8 +93,9 @@ export function ScanScreen({ kind }: { kind: ScanKind }) {
         {on && (
           <>
             <p className="min-h-[27px] text-ink-2 tabular-nums">
-              {recording && `${Math.ceil(update.secondsLeft)} seconds left`}
+              {recording && (update.secondsLeft ? `${Math.ceil(update.secondsLeft)} seconds left` : 'Looking for a clearer pulse')}
             </p>
+            {source === 'finger' && <ColorGuide />}
             {source === 'finger' && <PulseLine values={recording ? update.live : []} />}
             {state.step === 'starting' && <SlowStart />}
             <button data-focus className={secondaryButton} onClick={cancel}>
@@ -125,7 +127,7 @@ export function ScanScreen({ kind }: { kind: ScanKind }) {
         {state.step === 'model-failed' && (
           <Notice title="The prediction model did not load">
             <p className="max-w-[44ch]">Your recording is still here. Check your connection and try again.</p>
-            <button className={primaryButton} onClick={() => retry(state.samples)}>
+            <button className={primaryButton} onClick={() => retry(state.look)}>
               Try again
             </button>
           </Notice>
