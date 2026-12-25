@@ -48,6 +48,8 @@ npm run build    # writes the finished site to web/dist
 
 Browsers only allow the camera on `localhost` or an `https` address.
 
+The site is hosted on Render as a free static site, set up by [render.yaml](render.yaml). Every push to `main` that changes `web/` publishes it again.
+
 ## Where things are
 
 | Folder | What is in it |
