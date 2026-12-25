@@ -1,1 +1,75 @@
-@import "tailwindcss";
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Figtree', system-ui, sans-serif;
+  --color-ground: #f5f8fa;
+  --color-ink: #0e2348;
+  --color-ink-2: #46587a;
+  --color-main: #2a65a8;
+  --color-main-dark: #20518b;
+  --color-second: #e3edf6;
+  --color-second-hover: #d6e4f1;
+  --color-line: #d8e2ec;
+  --color-pulse: #d9705f;
+}
+
+/* Screen sizes, widest rule first so that the later, narrower one wins. */
+@custom-variant compact (@media (width <= 1240px));
+@custom-variant medium (@media (901px <= width <= 1150px));
+@custom-variant tight (@media (901px <= width <= 1060px));
+@custom-variant short (@media (width >= 901px) and (height <= 680px));
+@custom-variant phone (@media (width <= 900px));
+@custom-variant squat (@media (width <= 900px) and (height <= 700px));
+/* Big monitors: enlarge a little instead of leaving a small page in a large space. */
+@custom-variant big (@media (width >= 1700px) and (height >= 900px));
+
+@layer base {
+  body {
+    @apply flex min-h-dvh flex-col bg-ground font-sans text-[18px] leading-normal text-ink;
+    /* leave room for the fixed bottom bar */
+    @apply phone:pb-14 phone:text-[16px];
+  }
+  #root {
+    display: contents;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply leading-tight font-semibold;
+  }
+  h1 {
+    @apply text-[34px] tracking-[-0.01em] text-balance phone:text-[26px];
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-main);
+    outline-offset: 3px;
+  }
+  /* focused by script after a screen change; an outline around it would say nothing */
+  [tabindex='-1']:focus {
+    outline: none;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  /* During a face recording the whole page turns plain white, so the screen lights the face. */
+  body.lit {
+    background: #fff;
+  }
+  body.lit [data-chrome] {
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* the pulse entering the models on the Examples page */
+@keyframes feed {
+  from {
+    transform: translateX(-130px);
+  }
+}
