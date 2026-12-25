@@ -1,4 +1,6 @@
-# Plan: pulse and blood pressure from a webcam
+# Plan: Optical Blood Pressure
+
+Predict blood pressure from a fingertip or face, using a camera.
 
 Updated 2026-12-24. An educational portfolio project, to finish in one sitting of 5 to 6 hours. Work through the steps in order and commit after each one.
 
@@ -8,12 +10,12 @@ A website that uses the webcam to read a pulse from the face, then runs our neur
 
 | Page | What it does |
 | --- | --- |
-| **Live** (home) | Walkthrough, then a 15-second face recording. Shows the pulse waveform, heart rate, signal quality and an experimental blood pressure estimate. |
-| **Examples** | Pick one of 36 saved hospital recordings, run the same model on it, and compare the estimate with the true pressure. Works without a camera. |
-| **How it works** | Camera to pulse to model, with interactive charts, results and limits. |
-| **About** | The fellowship, the original team's credits, and what was added independently afterwards. No links to the earlier repositories. |
+| **Live prediction** (home) | Explains the app first. The visitor chooses to scan a finger or face for 15 seconds and gets an experimental blood pressure prediction, plus heart rate. |
+| **Examples** | Illustrated people with made-up names, each paired with a real anonymous hospital recording. Run the model and compare with the measured pressure. No camera needed. |
+| **How it works** | A clickable process: data collection, signal extraction, data cleaning, ensemble AI model, blood pressure prediction. |
+| **About** | What was added independently, the dataset, then short credits at the bottom. No personal names and no links to the earlier repositories. |
 
-**Face, not fingertip.** Most visitors will open this on a laptop, and fingertip capture needs a phone with a flashlight. A fingertip signal would be cleaner, but fewer people could try it.
+**Finger first, face second.** A fingertip gives a stronger signal and is closer to the hospital finger sensors the model learned from, but works best on a phone with a flash. Face works on any laptop.
 
 ## The model
 
@@ -63,18 +65,12 @@ Host as a **Render static site**, which is free and does not go to sleep. There 
 - [x] Test: all 36 estimates match Python within 0.1 mmHg.
 
 ### 2. Clickable mockups, then choose
-Two versions in the browser with simulated data, both with the full walkthrough, on laptop and phone sizes. Use the `frontend-design` skill, then `design:design-critique`.
+Mockups A and B were reviewed. B was dropped. `mockups/BRIEF_C.md` describes version C, built from A and the review.
 
-- **A. Guided:** light and calm, one action at a time, large face guide, results revealed in sequence.
-- **B. Signal studio:** dark, with the live waveform as the centerpiece beside the camera.
+- [ ] User approves version C.
 
-**Walkthrough,** about six steps: position your face, hold still, watch the pulse appear, see it cleaned, see the model estimate, compare with a real example. It opens with a short animated preview offering "Start walkthrough" and "Explore on my own". Each step spotlights the real interface with a short callout and a moving cursor. Controls: Previous, Pause, Next, Exit. It is labeled simulated and ends on "Try it with your camera".
-
-**Motion** should explain something: the waveform draws in as it is measured, the noisy signal morphs into the clean one, numbers count up once. Respect the reduced-motion setting.
-
-**Stop for the user to choose A, B or a mix.**
-
-### 3. Face capture
+### 3. Finger and face capture
+- [ ] Fingertip scanning with the phone flash, sharing the face code's checks.
 - [x] Average the color of the forehead and both cheeks in every frame, with real timestamps.
 - [x] Turn color into a pulse with the POS method, oriented so blood volume points up.
 - [x] Heart rate from the strongest frequency between 0.7 and 3.5 Hz, checked against the spacing between peaks.
@@ -84,8 +80,7 @@ Two versions in the browser with simulated data, both with the full walkthrough,
 - [ ] User tries it a few times on a laptop and compares heart rate with the cuff.
 
 ### 4. Build the site
-- [ ] All four pages in the chosen design, plus the walkthrough.
-- [ ] Examples page includes gain and noise sliders that rerun the model live.
+- [ ] All four pages in the approved design, plus the demo video player. The demo never starts by itself or covers the page.
 - [ ] How it works includes the two tables above and the errors at extremes: about 28 mmHg too low above 180 systolic, about 22 mmHg too high at 90 or below.
 
 ### 5. Tidy the repository
@@ -95,17 +90,17 @@ Two versions in the browser with simulated data, both with the full walkthrough,
 - [ ] Remove `eda/neurokit_feature_starter.ipynb`.
 - [ ] Rewrite `reports/camera_stress.py` readably, for the two networks only.
 - [ ] Short docstring at the top of every remaining file. README gets a one-screen map of the folders.
-- [ ] Remove links to the earlier repositories and demo from `README.md` and `SETUP.md`. Keep the team credits and the dataset citation.
+- [ ] Remove links to the earlier repositories and demo from `README.md` and `SETUP.md`. Remove team members' names and handles from `README.md` too; keep a general thank-you and the dataset citation.
 - [ ] Remaining Python tests pass.
 
 ### 6. Check and publish
 - [ ] Browser tests: camera denied, cancel, examples page, walkthrough.
 - [ ] Keyboard, contrast and reduced motion.
-- [ ] Choose a project name. Ask before creating the GitHub repository, pushing or deploying.
+- [ ] Ask before creating the GitHub repository, pushing or deploying.
 - [ ] Try the live site on a laptop and a phone. Delete this plan.
 
 ## Not doing
-Fingertip mode, retraining, accounts, database, uploads, large camera datasets, formal validation study.
+Retraining, accounts, database, uploads, large camera datasets, formal validation study.
 
 ## Ask first
 Deleting data or model weights, creating or pushing to GitHub, deploying, anything that costs money. Local commits are approved.
