@@ -55,7 +55,7 @@ describe('rejections', () => {
 
   it('names dropped frames: a long gap, a slow camera, a short recording', () => {
     expect(reason(scene().filter((s) => s.t < 5 || s.t > 5.4))).toBe('dropped-frames')
-    expect(reason(scene({ fps: 12 }))).toBe('dropped-frames')
+    expect(reason(scene({ fps: 7 }))).toBe('dropped-frames')
     expect(reason(scene({ seconds: 6 }))).toBe('dropped-frames')
     expect(reason([])).toBe('dropped-frames')
   })

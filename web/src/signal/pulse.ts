@@ -14,7 +14,9 @@ export type Source = 'face' | 'finger'
 export interface Sample {
   t: number // seconds
   // Face: forehead, left cheek, right cheek; null without a face. Finger: three strips of the frame.
-  regions: [Color, Color, Color] | null
+  regions: Color[] | null
+  // Face only: its center from the middle of the frame, and its width, as shares of the frame height.
+  face?: { x: number; y: number; width: number }
   // Face: speed of its center, in face widths per second. Finger: brightness change per second.
   motion: number
   // Finger only: is the lens covered, and what share of pixels is at the camera's ceiling?
@@ -40,8 +42,8 @@ export interface Pulse {
 export type PulseResult = { ok: true; pulse: Pulse } | { ok: false; reason: Problem }
 
 export const FPS = 30
-const MAX_GAP = 0.25 // s; half a beat at 120 BPM is about the most we can safely draw a line across
-const MIN_FPS = 15 // twice the fastest heart rate's second harmonic (7 Hz), rounded up
+export const MAX_GAP = 0.25 // s; half a beat at 120 BPM is about the most we can safely draw a line across
+const MIN_FPS = 8 // just over twice the fastest heart rate (3.5 Hz); enough for heart rate only
 const MIN_SECONDS = 10 // shorter than this and the heart rate is too coarse
 const MAX_LOST = 0.1 // share of frames without a face or finger
 const MIN_BRIGHTNESS = 50 // of 255; below this, sensor noise swamps a change of under 1%
@@ -50,7 +52,7 @@ const MAX_CLIPPED = 0.1 // share of pixels at the ceiling before a color loses t
 // More than maxMoving of all frames above maxSpeed spoils a recording. For a face, landmark jitter
 // stays well below the limit. A finger shifting or pressing makes brief brightness jumps, far faster
 // than a 3% pulse at 210 BPM can change.
-const MOTION: Record<Source, { maxSpeed: number; maxMoving: number }> = {
+export const MOTION: Record<Source, { maxSpeed: number; maxMoving: number }> = {
   face: { maxSpeed: 0.4, maxMoving: 0.1 },
   finger: { maxSpeed: 1.5, maxMoving: 0.03 },
 }
@@ -255,9 +257,10 @@ function peakRate(signal: Float64Array, expectedBpm: number): number {
 
 const largestGap = (times: number[]) => Math.max(0, ...times.slice(1).map((t, i) => t - times[i]))
 
-/** Too little or too much light in one finger frame? For hints while the user places the finger. */
+/** Too little or too much light in one frame? For hints while the visitor is scanning. */
 export function lightProblem({ regions, finger }: Sample): 'too-dark' | 'too-bright' | null {
-  if (!regions || !finger) return null
+  if (!regions) return null
+  if (!finger) return brightness(regions) < MIN_BRIGHTNESS ? 'too-dark' : null
   if (mean(regions.map((c) => c.r)) < MIN_FINGER_RED) return 'too-dark'
   return Math.min(finger.clipped.r, finger.clipped.g) > MAX_CLIPPED ? 'too-bright' : null
 }

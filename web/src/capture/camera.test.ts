@@ -223,7 +223,7 @@ describe('meanColor', () => {
 })
 
 describe('exposure lock', () => {
-  it('waits until the finger has been in place for two seconds', async () => {
+  it('waits until the finger has been in place for a moment', async () => {
     const covers = (t: number) => t >= 5 // the finger arrives late
     const color = { r: 200, g: 40, b: 30 }
     const { start, track, video } = setup(
@@ -237,7 +237,7 @@ describe('exposure lock', () => {
       },
       'finger',
     )
-    Object.assign(track, { getCapabilities: () => ({ exposureMode: ['manual'] }) })
+    Object.assign(track, { getCapabilities: () => ({ exposureMode: ['manual'] }), getSettings: () => ({ exposureTime: 1000 }) })
     await start()
     const frameAt = (seconds: number) => {
       const [next] = video.requestVideoFrameCallback.mock.lastCall as unknown as [
@@ -247,9 +247,11 @@ describe('exposure lock', () => {
     }
     const locked = () => JSON.stringify(track.applyConstraints.mock.calls).includes('exposureMode')
 
-    for (const t of [0, 4, 5, 6.9]) frameAt(t)
+    for (const t of [0, 4, 5, 6.4]) frameAt(t)
     expect(locked()).toBe(false)
-    frameAt(7)
+    frameAt(6.6)
     expect(locked()).toBe(true)
+    // Capped, or a dark lens would hold the camera at 10 frames a second.
+    expect(JSON.stringify(track.applyConstraints.mock.calls)).toContain('"exposureTime":330')
   })
 })

@@ -72,3 +72,6 @@ mockups/
 
 # Temporary camera test page
 web/trial.html
+
+# Color averages from camera tests
+data/camera-trials/

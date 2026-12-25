@@ -5,25 +5,23 @@ import wasmBinaryPath from '@mediapipe/tasks-vision/vision_wasm_internal.wasm?ur
 import type { Color, Sample } from '../signal/pulse'
 import type { ReadFrame } from './camera'
 
-export interface FaceReading {
-  regions: NonNullable<Sample['regions']>
-  center: { x: number; y: number } // video pixels
-  width: number // video pixels, cheek to cheek
-}
+/** Forehead, left cheek, right cheek, nose, chin; and where the face is. */
+export type FaceReading = Required<Pick<Sample, 'face'>> & { regions: Color[] }
 
 export type ReadFace = (video: HTMLVideoElement, ms: number) => FaceReading | null
 
 type Point = { x: number; y: number }
 
-// Outlines as landmark numbers in MediaPipe's face mesh: forehead above the brows, then each cheek.
+// Outlines as landmark numbers in MediaPipe's face mesh: forehead above the brows, each cheek, nose, chin.
 const REGIONS = [
   [103, 67, 109, 10, 338, 297, 332, 333, 299, 337, 151, 108, 69, 104],
   [116, 117, 118, 101, 36, 205, 187, 123],
   [345, 346, 347, 330, 266, 425, 411, 352],
+  [6, 197, 195, 5, 4, 45, 220, 115, 131, 198, 236, 174, 351, 419, 456, 420, 360, 344, 440, 275],
+  [18, 83, 182, 106, 204, 211, 208, 199, 428, 431, 424, 335, 406, 313],
 ]
 const SIDES = [234, 454]
 const TOP_AND_CHIN = [10, 152]
-const CANVAS_WIDTH = 320 // enough skin pixels to average, cheap enough for every frame
 
 /** Even-odd rule: a point is inside if a ray to its right crosses the outline an odd number of times. */
 function inside(x: number, y: number, outline: Point[]): boolean {
@@ -55,17 +53,20 @@ export function meanColor(image: Pick<ImageData, 'data' | 'width' | 'height'>, o
 
 /** Turn face readings into samples. Motion is how fast the face center moves. */
 export function faceFrames(readFace: ReadFace): ReadFrame {
-  let previous: (FaceReading & { t: number }) | null = null
+  let previous: { face: FaceReading['face']; t: number } | null = null
   return (video, t) => {
-    const face = readFace(video, performance.now())
+    const reading = readFace(video, performance.now())
+    if (!reading) {
+      previous = null
+      return { t, regions: null, motion: 0 }
+    }
+    const { face } = reading
     const motion =
-      face && previous && t > previous.t
-        ? Math.hypot(face.center.x - previous.center.x, face.center.y - previous.center.y) /
-          face.width /
-          (t - previous.t)
+      previous && t > previous.t
+        ? Math.hypot(face.x - previous.face.x, face.y - previous.face.y) / face.width / (t - previous.t)
         : 0
-    previous = face && { ...face, t }
-    return { t, regions: face?.regions ?? null, motion }
+    previous = { face, t }
+    return { ...reading, t, motion }
   }
 }
 
@@ -86,29 +87,24 @@ export async function loadFaceReader(): Promise<ReadFace> {
     const face = landmarker.detectForVideo(video, ms).faceLandmarks[0]
     if (!face) return null
 
-    const height = Math.round((CANVAS_WIDTH * video.videoHeight) / video.videoWidth)
-    if (canvas.width !== CANVAS_WIDTH || canvas.height !== height) {
-      canvas.width = CANVAS_WIDTH
-      canvas.height = height
-    }
-    context.drawImage(video, 0, 0, CANVAS_WIDTH, height)
-    const image = context.getImageData(0, 0, CANVAS_WIDTH, height)
+    // Full resolution: averaging more pixels is what lifts a change of under 1% above camera noise.
+    const { videoWidth: width, videoHeight: height } = video
+    if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height })
+    context.drawImage(video, 0, 0)
+    const image = context.getImageData(0, 0, width, height)
+    const point = (i: number) => ({ x: face[i].x * width, y: face[i].y * height })
 
-    const [forehead, left, right] = REGIONS.map((outline) =>
-      meanColor(image, outline.map((i) => ({ x: face[i].x * CANVAS_WIDTH, y: face[i].y * height }))),
-    )
-    if (!forehead || !left || !right) return null
+    const regions = REGIONS.map((outline) => meanColor(image, outline.map(point)))
+    if (!regions.every((color) => color !== null)) return null
 
-    const point = (i: number) => ({ x: face[i].x * video.videoWidth, y: face[i].y * video.videoHeight })
-    const middle = [...SIDES, ...TOP_AND_CHIN].map(point)
-    const [a, b] = SIDES.map(point)
+    const [left, right, top, chin] = [...SIDES, ...TOP_AND_CHIN].map(point)
     return {
-      regions: [forehead, left, right],
-      center: {
-        x: middle.reduce((sum, p) => sum + p.x, 0) / middle.length,
-        y: middle.reduce((sum, p) => sum + p.y, 0) / middle.length,
+      regions,
+      face: {
+        x: ((left.x + right.x + top.x + chin.x) / 4 - width / 2) / height,
+        y: (left.y + right.y + top.y + chin.y) / 4 / height - 0.5,
+        width: Math.hypot(left.x - right.x, left.y - right.y) / height,
       },
-      width: Math.hypot(a.x - b.x, a.y - b.y),
     }
   }
 }

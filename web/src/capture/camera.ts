@@ -6,10 +6,13 @@ import { fingerFrames } from './fingerReader'
 
 export type CameraError = 'denied' | 'no-camera' | 'in-use' | 'failed'
 
-const SIZE: MediaTrackConstraints = { width: 640, height: 480, frameRate: 30 }
+const SIZE: MediaTrackConstraints = { width: 640, height: 480 }
+// Webcams slow down in dim light to gather more of it, but the model needs at least about 20 a second.
+const FAST: MediaTrackConstraints = { frameRate: { ideal: 30, min: 20 } }
+const LONGEST_EXPOSURE = 330 // in units of 0.1 ms; a longer one cannot give 30 frames a second
 // Not "exact": a laptop with only a front webcam must still work for a finger.
 const FACING: Record<Source, string> = { face: 'user', finger: 'environment' }
-const SETTLE_SECONDS = 2 // let automatic exposure and white balance find the subject before locking them
+const SETTLE_SECONDS = 1.5 // let automatic exposure and white balance find the subject before locking them
 
 const ERRORS: Record<string, CameraError> = {
   NotAllowedError: 'denied',
@@ -40,9 +43,21 @@ const loadFace = () =>
     throw error
   }))
 
+/** Insist on a fast camera first; accept a slow one if that is all there is. */
+async function openCamera(source: Source): Promise<MediaStream> {
+  const video = { ...SIZE, facingMode: FACING[source] }
+  const open = (more: MediaTrackConstraints) =>
+    navigator.mediaDevices.getUserMedia({ video: { ...video, ...more }, audio: false })
+  try {
+    return await open(FAST)
+  } catch (error) {
+    if ((error as Error).name !== 'OverconstrainedError') throw error
+    return open({ frameRate: 30 })
+  }
+}
+
 const realBrowser = (source: Source): Browser => ({
-  openStream: () =>
-    navigator.mediaDevices.getUserMedia({ video: { ...SIZE, facingMode: FACING[source] }, audio: false }),
+  openStream: () => openCamera(source),
   // A finger needs no model, so none is downloaded.
   loadReader: async () => (source === 'face' ? faceFrames(await loadFace()) : fingerFrames()),
   page: window,
@@ -63,9 +78,12 @@ function constrain(track: MediaStreamTrack) {
 /** Exposure that drifts by itself looks like a pulse. Not every browser can lock it. */
 async function lockExposure(track: MediaStreamTrack, apply: ReturnType<typeof constrain>) {
   const can = (track.getCapabilities?.() ?? {}) as Record<string, string[] | undefined>
-  for (const setting of ['exposureMode', 'whiteBalanceMode']) {
-    if (can[setting]?.includes('manual')) await apply({ [setting]: 'manual' })
+  if (can.exposureMode?.includes('manual')) {
+    const { exposureTime } = track.getSettings() as { exposureTime?: number }
+    const capped = exposureTime && { exposureTime: Math.min(exposureTime, LONGEST_EXPOSURE) }
+    await apply({ exposureMode: 'manual', ...capped })
   }
+  if (can.whiteBalanceMode?.includes('manual')) await apply({ whiteBalanceMode: 'manual' })
 }
 
 /** Call onFrame once for every new video frame. Returns a function that stops. */
