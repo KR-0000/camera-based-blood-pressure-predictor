@@ -19,5 +19,8 @@ describe('position hints', () => {
   it('needs a finger on the lens', () => {
     const finger = { covered: false, clipped: { r: 0, g: 0 } }
     expect(positionHint({ t: 0, motion: 0, regions: [color, color, color], finger })).toBe('no-finger')
+    const black = { r: 6, g: 1, b: 2 }
+    const covered = { ...finger, covered: true }
+    expect(positionHint({ t: 0, motion: 0, regions: [black, black, black], finger: covered })).toBe('finger-dark')
   })
 })

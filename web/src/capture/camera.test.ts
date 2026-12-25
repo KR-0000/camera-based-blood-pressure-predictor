@@ -100,7 +100,6 @@ describe('camera cleanup', () => {
 })
 
 describe('torch', () => {
-  const on = { advanced: [{ torch: true }] }
   const off = { advanced: [{ torch: false }] }
 
   /** The torch was switched off, then the camera stopped. */
@@ -113,11 +112,11 @@ describe('torch', () => {
   it('lights up for a finger only', async () => {
     const finger = setup({}, 'finger')
     await finger.start()
-    expect(finger.track.applyConstraints).toHaveBeenCalledWith(on)
+    expect(JSON.stringify(finger.track.applyConstraints.mock.calls)).toContain('"torch":true')
     const face = setup()
     await face.start()
     face.camera.stop()
-    expect(face.track.applyConstraints).not.toHaveBeenCalled()
+    expect(JSON.stringify(face.track.applyConstraints.mock.calls)).not.toContain('torch')
   })
 
   it('goes off on stop', async () => {
@@ -181,10 +180,18 @@ describe('finger frames', () => {
     expect(readFinger(image(() => color)).finger!.covered).toBe(true)
   })
 
+  it('sees a finger lit from one side, with camera noise', () => {
+    const noise = (x: number, y: number) => ((x * 7 + y * 13) % 17) - 8
+    const lit = image((x, y) => [60 + x + noise(x, y), 25, 20])
+    expect(readFinger(lit).finger!.covered).toBe(true)
+  })
+
   it.each([
     ['a white wall', () => [220, 220, 215]],
     ['a blown-out window', () => [255, 255, 255]],
     ['a face', () => [200, 150, 125]],
+    ['a lamp in a warm, dim room', (x: number, y: number) =>
+      Math.hypot(x - 40, y - 25) < 1.5 ? [255, 240, 200] : [80, 45, 30]],
     ['a red pattern', (x: number) => (x % 20 < 10 ? [220, 40, 30] : [60, 10, 10])],
   ])('sees no finger: %s', (_, color) => {
     expect(readFinger(image(color)).finger!.covered).toBe(false)
@@ -222,43 +229,12 @@ describe('meanColor', () => {
   })
 })
 
-describe('exposure lock', () => {
-  it('is immediate for a finger on a webcam, which would slow down in the dark', async () => {
-    const { start, track } = setup({}, 'finger')
-    Object.assign(track, { getCapabilities: () => ({ exposureMode: ['manual'] }), getSettings: () => ({}) })
+describe('camera settings', () => {
+  it.each(['face', 'finger'] as const)('puts brightness back on automatic for a %s, never manual', async (source) => {
+    const { start, track } = setup({}, source)
     await start()
-    expect(JSON.stringify(track.applyConstraints.mock.calls)).toContain('exposureMode')
-  })
-
-  it('waits until the finger has been in place for a moment', async () => {
-    const covers = (t: number) => t >= 5 // the finger arrives late
-    const color = { r: 200, g: 40, b: 30 }
-    const { start, track, video } = setup(
-      {
-        loadReader: async () => (_, t) => ({
-          t,
-          regions: [color, color, color],
-          motion: 0,
-          finger: { covered: covers(t), clipped: { r: 0, g: 0 } },
-        }),
-      },
-      'finger',
-    )
-    Object.assign(track, { getCapabilities: () => ({ exposureMode: ['manual'] }), getSettings: () => ({ exposureTime: 1000, facingMode: 'environment' }) })
-    await start()
-    const frameAt = (seconds: number) => {
-      const [next] = video.requestVideoFrameCallback.mock.lastCall as unknown as [
-        (now: number, frame: object) => void,
-      ]
-      next(seconds * 1000, {})
-    }
-    const locked = () => JSON.stringify(track.applyConstraints.mock.calls).includes('exposureMode')
-
-    for (const t of [0, 4, 5, 6.4]) frameAt(t)
-    expect(locked()).toBe(false)
-    frameAt(6.6)
-    expect(locked()).toBe(true)
-    // Capped, or a dark lens would hold the camera at 10 frames a second.
-    expect(JSON.stringify(track.applyConstraints.mock.calls)).toContain('"exposureTime":330')
+    const calls = JSON.stringify(track.applyConstraints.mock.calls)
+    expect(calls).toContain('"exposureMode":"continuous"')
+    expect(calls).not.toContain('manual')
   })
 })

@@ -1,6 +1,6 @@
 // Owns the camera, for a face or a fingertip: turns it on, reads every frame, and always turns it off again.
 // Frames and colors stay in this browser tab; nothing here sends anything anywhere.
-import { isVisible, type Sample, type Source } from '../signal/pulse'
+import type { Sample, Source } from '../signal/pulse'
 import { faceFrames, loadFaceReader, type ReadFace } from './faceReader'
 import { fingerFrames } from './fingerReader'
 
@@ -9,10 +9,8 @@ export type CameraError = 'denied' | 'no-camera' | 'in-use' | 'failed'
 const SIZE: MediaTrackConstraints = { width: 640, height: 480 }
 // Webcams slow down in dim light to gather more of it, but the model needs at least about 20 a second.
 const FAST: MediaTrackConstraints = { frameRate: { ideal: 30, min: 20 } }
-const LONGEST_EXPOSURE = 330 // in units of 0.1 ms; a longer one cannot give 30 frames a second
 // Not "exact": a laptop with only a front webcam must still work for a finger.
 const FACING: Record<Source, string> = { face: 'user', finger: 'environment' }
-const SETTLE_SECONDS = 1.5 // let automatic exposure and white balance find the subject before locking them
 
 const ERRORS: Record<string, CameraError> = {
   NotAllowedError: 'denied',
@@ -64,26 +62,15 @@ const realBrowser = (source: Source): Browser => ({
 })
 
 /**
- * Applying constraints replaces the earlier ones, so keep a list and send all of it each time.
- * A setting the camera lacks is skipped or refused; both are fine.
+ * Leave brightness and white balance to the camera. Webcams remember a manual setting after the page
+ * closes, and some misreport their exposure, so fixing it can leave the picture black.
+ * The flash is part of the same call because each call replaces the one before. Phones often
+ * misreport whether they have one, so just try.
  */
-function constrain(track: MediaStreamTrack) {
-  const held: MediaTrackConstraintSet[] = []
-  return (setting: object) => {
-    held.push(setting as MediaTrackConstraintSet)
-    return track.applyConstraints({ advanced: [...held] }).catch(() => {})
-  }
-}
-
-/** Exposure that drifts by itself looks like a pulse. Not every browser can lock it. */
-async function lockExposure(track: MediaStreamTrack, apply: ReturnType<typeof constrain>) {
-  const can = (track.getCapabilities?.() ?? {}) as Record<string, string[] | undefined>
-  if (can.exposureMode?.includes('manual')) {
-    const { exposureTime } = track.getSettings() as { exposureTime?: number }
-    const capped = exposureTime && { exposureTime: Math.min(exposureTime, LONGEST_EXPOSURE) }
-    await apply({ exposureMode: 'manual', ...capped })
-  }
-  if (can.whiteBalanceMode?.includes('manual')) await apply({ whiteBalanceMode: 'manual' })
+function setUp(track: MediaStreamTrack, torch: boolean) {
+  const automatic = [{ exposureMode: 'continuous' }, { whiteBalanceMode: 'continuous' }]
+  const advanced = (torch ? [...automatic, { torch }] : automatic) as MediaTrackConstraintSet[]
+  void track.applyConstraints({ advanced }).catch(() => {})
 }
 
 /** Call onFrame once for every new video frame. Returns a function that stops. */
@@ -144,17 +131,12 @@ export function createCamera(
       const release = () => stream.getTracks().forEach((track) => track.stop())
       if (cancelled()) return release() // stopped while the permission question was open
       const [track] = stream.getVideoTracks()
-      const apply = constrain(track)
+      setUp(track, source === 'finger')
       if (source === 'finger') {
-        // Phones often misreport whether they have a flash, so just try. Off before the camera stops.
-        void apply({ torch: true })
         const off = { advanced: [{ torch: false } as object] }
-        cleanUp.push(() => void track.applyConstraints(off).catch(() => {}))
+        cleanUp.push(() => void track.applyConstraints(off).catch(() => {})) // before the camera stops
       }
       cleanUp.push(release, () => (video.srcObject = null))
-      // A webcam has no flash, so a covered lens is dark and automatic exposure slows it to 10 frames a second.
-      const webcam = track.getSettings?.().facingMode !== 'environment'
-      if (source === 'finger' && webcam) void lockExposure(track, apply)
 
       track.addEventListener('ended', () => fail(new Error('Camera unplugged')))
       video.muted = true
@@ -163,17 +145,9 @@ export function createCamera(
       const [readFrame] = await Promise.all([browser.loadReader(), video.play()])
       if (cancelled()) return
 
-      let visibleSince: number | null = null
-      let locked = false
       const stopFrames = watchFrames(video, (ms) => {
         try {
-          const sample = readFrame(video, ms / 1000)
-          visibleSince = isVisible(sample) ? (visibleSince ?? sample.t) : null
-          if (!locked && visibleSince !== null && sample.t - visibleSince >= SETTLE_SECONDS) {
-            locked = true
-            void lockExposure(track, apply)
-          }
-          onSample(sample)
+          onSample(readFrame(video, ms / 1000))
         } catch (error) {
           fail(error)
         }

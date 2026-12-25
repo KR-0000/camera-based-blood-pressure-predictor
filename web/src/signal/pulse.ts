@@ -47,7 +47,7 @@ const MIN_FPS = 8 // just over twice the fastest heart rate (3.5 Hz); enough for
 const MIN_SECONDS = 10 // shorter than this and the heart rate is too coarse
 const MAX_LOST = 0.1 // share of frames without a face or finger
 const MIN_BRIGHTNESS = 50 // of 255; below this, sensor noise swamps a change of under 1%
-const MIN_FINGER_RED = 40 // light through a finger is mostly red, so only red says if it is enough
+export const MIN_FINGER_RED = 40 // light through a finger is mostly red, so only red says if it is enough
 const MAX_CLIPPED = 0.1 // share of pixels at the ceiling before a color loses the pulse
 // More than maxMoving of all frames above maxSpeed spoils a recording. For a face, landmark jitter
 // stays well below the limit. A finger shifting or pressing makes brief brightness jumps, far faster
