@@ -69,3 +69,6 @@ app/assets/components/lightgbm_16/
 
 # Temporary design mockups
 mockups/
+
+# Temporary camera test page
+web/trial.html

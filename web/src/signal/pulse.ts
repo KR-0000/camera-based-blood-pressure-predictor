@@ -1,0 +1,292 @@
+// Turns the face's skin color over time into a pulse, and says whether it can be trusted.
+// All thresholds are provisional: chosen on synthetic data, not yet checked on real faces.
+import type { Pressure } from './model'
+import { preprocess, SAMPLES } from './preprocess'
+
+export interface Color {
+  r: number // 0-255
+  g: number
+  b: number
+}
+
+export interface Sample {
+  t: number // seconds
+  regions: [Color, Color, Color] | null // forehead, left cheek, right cheek; null without a face
+  motion: number // speed of the face center, in face widths per second
+}
+
+export type Problem = 'face-lost' | 'movement' | 'too-dark' | 'dropped-frames' | 'weak-pulse'
+
+export interface Pulse {
+  values: Float64Array // uniform, FPS per second; higher means more blood in the skin
+  moving: boolean[] // per value
+  bpm: number
+  snrDb: number
+}
+
+export type PulseResult = { ok: true; pulse: Pulse } | { ok: false; reason: Problem }
+
+export const FPS = 30
+const MAX_GAP = 0.25 // s; half a beat at 120 BPM is about the most we can safely draw a line across
+const MIN_FPS = 15 // twice the fastest heart rate's second harmonic (7 Hz), rounded up
+const MIN_SECONDS = 10 // shorter than this and the heart rate is too coarse
+const MAX_LOST = 0.1 // share of frames without a face
+const MIN_BRIGHTNESS = 50 // of 255; below this, sensor noise swamps a change of under 1%
+const MAX_SPEED = 0.4 // face widths per second; landmark jitter stays well below this
+const MAX_MOVING = 0.1 // share of frames faster than that
+const MIN_HZ = 0.7 // 42 BPM
+const MAX_HZ = 3.5 // 210 BPM
+const MIN_SNR_DB = 0 // the pulse must hold at least as much power as everything else together
+const REGION_TOLERANCE = 5 // BPM
+const MIN_REGIONS = 2 // of 3 that must agree with the combined rate
+const STEP = 0.02 // Hz between spectrum points
+const PEAK_TOLERANCE = 0.1 // relative difference allowed between spectrum and peak spacing
+
+const POS_WINDOW = Math.round(1.6 * FPS) // the window length in Wang et al. (2017)
+
+const MODEL_RATE = 125
+const SECTION = 5 * FPS
+const TRAINING_SPREAD = 0.5554 // standard deviation of the filtered training pulses
+const SECTION_TOLERANCE = 12 // BPM; 5 seconds only resolves the rate to about this
+const MAX_SPREAD_RATIO = 2 // a section this much wilder than the typical one holds a jolt
+
+// Plain loops: these run thousands of times per recording.
+function mean(values: ArrayLike<number>): number {
+  let sum = 0
+  for (let i = 0; i < values.length; i++) sum += values[i]
+  return sum / values.length
+}
+
+function spread(values: ArrayLike<number>): number {
+  const center = mean(values)
+  let sum = 0
+  for (let i = 0; i < values.length; i++) sum += (values[i] - center) ** 2
+  return Math.sqrt(sum / values.length)
+}
+
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b)
+  const middle = sorted.length >> 1
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
+}
+
+export const brightness = (regions: Color[]) => mean(regions.map(({ r, g, b }) => (r + g + b) / 3))
+
+/** Straight-line values on an even time grid, from unevenly timed ones. */
+function resample(times: number[], values: number[]): Float64Array {
+  const length = Math.floor((times[times.length - 1] - times[0]) * FPS) + 1
+  let i = 0
+  return Float64Array.from({ length }, (_, k) => {
+    const t = times[0] + k / FPS
+    while (i < times.length - 2 && times[i + 1] < t) i++
+    const fraction = (t - times[i]) / (times[i + 1] - times[i])
+    return values[i] + (values[i + 1] - values[i]) * fraction
+  })
+}
+
+/**
+ * POS (Wang et al. 2017): in short windows, divide each color by its average, then combine the
+ * colors so that brightness changes cancel and the blood's color change remains.
+ */
+function pos(red: Float64Array, green: Float64Array, blue: Float64Array): Float64Array {
+  const length = Math.min(POS_WINDOW, green.length)
+  const sum = new Float64Array(green.length)
+  const count = new Float64Array(green.length)
+
+  for (let start = 0; start + length <= green.length; start++) {
+    const [r, g, b] = [red, green, blue].map((channel) => {
+      const window = channel.subarray(start, start + length)
+      const level = mean(window) || 1
+      return window.map((v) => v / level)
+    })
+    const s1 = g.map((v, i) => v - b[i])
+    const s2 = g.map((v, i) => v + b[i] - 2 * r[i])
+    const alpha = spread(s1) / (spread(s2) || 1)
+    const h = s1.map((v, i) => v + alpha * s2[i])
+    const center = mean(h)
+    h.forEach((v, i) => {
+      // Minus: more blood absorbs more green light, so POS falls as blood volume rises.
+      sum[start + i] -= v - center
+      count[start + i]++
+    })
+  }
+  return sum.map((v, i) => v / count[i])
+}
+
+/** The pulse of each face region, on the even time grid. Needs at least two frames with a face. */
+function regionPulses(samples: Sample[]): Float64Array[] {
+  const seen = samples.filter((s) => s.regions)
+  const times = seen.map((s) => s.t)
+  return [0, 1, 2].map((region) => {
+    const channel = (c: keyof Color) => resample(times, seen.map((s) => s.regions![region][c]))
+    return pos(channel('r'), channel('g'), channel('b'))
+  })
+}
+
+const average = (signals: Float64Array[]) => signals[0].map((_, i) => mean(signals.map((s) => s[i])))
+
+/** Power at each frequency from low to high, in fine steps (a Hann-windowed Fourier transform). */
+function spectrum(signal: Float64Array, low: number, high: number) {
+  const center = mean(signal)
+  const tapered = signal.map(
+    (v, i) => (v - center) * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (signal.length - 1))),
+  )
+  return Array.from({ length: Math.round((high - low) / STEP) + 1 }, (_, k) => {
+    const hz = low + k * STEP
+    // Turn a unit arrow by one fixed step per sample: far cheaper than a sine and cosine each time.
+    const turnX = Math.cos((2 * Math.PI * hz) / FPS)
+    const turnY = Math.sin((2 * Math.PI * hz) / FPS)
+    let [x, y, re, im] = [1, 0, 0, 0]
+    for (let i = 0; i < tapered.length; i++) {
+      re += tapered[i] * x
+      im += tapered[i] * y
+      const nextX = x * turnX - y * turnY
+      y = x * turnY + y * turnX
+      x = nextX
+    }
+    return { hz, power: re * re + im * im }
+  })
+}
+
+/**
+ * Heart rate is the strongest frequency. Pulse-to-noise compares the power near it, and near its
+ * double (the pulse is not a pure wave), with all the other power a pulse could occupy.
+ */
+function analyzeSpectrum(signal: Float64Array) {
+  const bins = spectrum(signal, 0.6, 4.5)
+  let best = -1
+  bins.forEach(({ hz, power }, i) => {
+    if (hz >= MIN_HZ && hz <= MAX_HZ && (best < 0 || power > bins[best].power)) best = i
+  })
+  // A parabola through the top three points places the peak between the steps.
+  const [a, b, c] = [bins[best - 1].power, bins[best].power, bins[best + 1].power]
+  const peak = bins[best].hz + (STEP * (a - c)) / (2 * (a - 2 * b + c) || 1)
+
+  const width = (2 * FPS) / signal.length // how far one pure tone smears, in Hz
+  let pulse = 0
+  let noise = 0
+  for (const { hz, power } of bins) {
+    if (Math.abs(hz - peak) <= width || Math.abs(hz - 2 * peak) <= width) pulse += power
+    else noise += power
+  }
+  // A perfectly flat signal has no power at all: call that no pulse.
+  const snrDb = pulse > 0 ? 10 * Math.log10(pulse / noise) : -Infinity
+  return { bpm: 60 * peak, snrDb }
+}
+
+/** Heart rate from the typical time between beats, as a second opinion on the spectrum's. */
+function peakRate(signal: Float64Array, expectedBpm: number): number {
+  // Remove slow drift (1 s average) and single-frame jitter (3 frame average).
+  const around = (i: number, half: number, of: Float64Array) =>
+    mean(of.subarray(Math.max(0, i - half), i + half + 1))
+  const level = signal.map((v, i) => v - around(i, FPS / 2, signal))
+  const smooth = level.map((_, i) => around(i, 1, level))
+
+  // A beat is the highest point within 0.45 of an expected beat on both sides.
+  const reach = Math.max(1, Math.floor((0.45 * 60 * FPS) / expectedBpm))
+  const peaks: number[] = []
+  for (let i = reach; i < smooth.length - reach; i++) {
+    const nearby = smooth.subarray(i - reach, i + reach + 1)
+    if (smooth[i] > 0 && smooth[i] === Math.max(...nearby)) {
+      // Fit a parabola through the top three points to time the peak between frames.
+      const [a, b, c] = [smooth[i - 1], smooth[i], smooth[i + 1]]
+      peaks.push(i + (a - c) / (2 * (a - 2 * b + c) || 1))
+    }
+  }
+  if (peaks.length < 2) return 0
+  return (60 * FPS) / median(peaks.slice(1).map((p, i) => p - peaks[i]))
+}
+
+const largestGap = (times: number[]) => Math.max(0, ...times.slice(1).map((t, i) => t - times[i]))
+
+/** The first thing wrong with the recording itself, before looking for a pulse in it. */
+function recordingProblem(samples: Sample[]): Problem | null {
+  const times = samples.map((s) => s.t)
+  const duration = samples.length > 1 ? times[times.length - 1] - times[0] : 0
+  if (duration < MIN_SECONDS || largestGap(times) > MAX_GAP || (samples.length - 1) / duration < MIN_FPS)
+    return 'dropped-frames'
+
+  const seen = samples.filter((s) => s.regions)
+  const ends = [times[0], ...seen.map((s) => s.t), times[times.length - 1]]
+  if (seen.length < (1 - MAX_LOST) * samples.length || largestGap(ends) > MAX_GAP) return 'face-lost'
+  if (median(seen.map((s) => brightness(s.regions!))) < MIN_BRIGHTNESS) return 'too-dark'
+  if (samples.filter((s) => s.motion > MAX_SPEED).length > MAX_MOVING * samples.length) return 'movement'
+  return null
+}
+
+export function extractPulse(samples: Sample[]): PulseResult {
+  const problem = recordingProblem(samples)
+  if (problem) return { ok: false, reason: problem }
+
+  const regions = regionPulses(samples)
+  const values = average(regions)
+  const { bpm, snrDb } = analyzeSpectrum(values)
+  const agreeing = regions.filter((r) => Math.abs(analyzeSpectrum(r).bpm - bpm) <= REGION_TOLERANCE)
+  const trusted =
+    snrDb >= MIN_SNR_DB &&
+    agreeing.length >= MIN_REGIONS &&
+    Math.abs(peakRate(values, bpm) - bpm) <= PEAK_TOLERANCE * bpm
+  if (!trusted) return { ok: false, reason: 'weak-pulse' }
+
+  const times = samples.map((s) => s.t)
+  const speeds = resample(times, samples.map((s) => s.motion))
+  // The face samples may start or end a frame inside the recording, so match the pulse's length.
+  const moving = Array.from(values, (_, i) => speeds[Math.min(i, speeds.length - 1)] > MAX_SPEED)
+  return { ok: true, pulse: { values, moving, bpm, snrDb } }
+}
+
+/** The last few seconds of pulse, for drawing while recording. No quality checks. */
+export function livePulse(samples: Sample[], seconds = 6): Float64Array {
+  const newest = samples[samples.length - 1]?.t ?? 0
+  const recent = samples.filter((s) => s.t >= newest - seconds)
+  if (recent.filter((s) => s.regions).length < 2) return new Float64Array()
+  return average(regionPulses(recent))
+}
+
+/** Smooth (Catmull-Rom) curve through the 30 Hz values, read at the model's 125 Hz. */
+function toModelRate(values: Float64Array): Float64Array {
+  const at = (i: number) => values[Math.max(0, Math.min(values.length - 1, i))]
+  return Float64Array.from({ length: SAMPLES }, (_, k) => {
+    const position = (k * FPS) / MODEL_RATE
+    const i = Math.floor(position)
+    const x = position - i
+    const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]
+    return b + 0.5 * x * (c - a + x * (2 * a - 5 * b + 4 * c - d + x * (3 * (b - c) + d - a)))
+  })
+}
+
+/** A camera has no hospital sensor units, so give the pulse the spread the model was trained on. */
+function rescale(window: Float64Array): Float32Array {
+  const center = mean(window)
+  const centered = Float32Array.from(window, (v) => v - center)
+  const filtered = preprocess(centered).subarray(0, SAMPLES)
+  const scale = TRAINING_SPREAD / spread(filtered)
+  return centered.map((v) => v * scale)
+}
+
+/** Clean 5-second sections, 1 second apart, ready for the model. May be empty. */
+export function modelWindows({ values, moving, bpm }: Pulse): Float32Array[] {
+  const starts: number[] = []
+  for (let start = 0; start + SECTION <= values.length; start += FPS) starts.push(start)
+  const sections = starts.map((start) => values.subarray(start, start + SECTION))
+  const typical = median(sections.map(spread))
+
+  return sections
+    .filter(
+      (section, i) =>
+        !moving.slice(starts[i], starts[i] + SECTION).some(Boolean) &&
+        spread(section) <= MAX_SPREAD_RATIO * typical &&
+        Math.abs(analyzeSpectrum(section).bpm - bpm) <= SECTION_TOLERANCE,
+    )
+    .map((section) => rescale(toModelRate(section)))
+}
+
+/** Median and range of the estimates from all sections (at least one). */
+export function summarize(estimates: Pressure[]) {
+  const stats = (values: number[]) => ({
+    median: median(values),
+    min: Math.min(...values),
+    max: Math.max(...values),
+  })
+  return { sbp: stats(estimates.map((e) => e.sbp)), dbp: stats(estimates.map((e) => e.dbp)) }
+}

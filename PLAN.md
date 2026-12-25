@@ -75,12 +75,12 @@ Two versions in the browser with simulated data, both with the full walkthrough,
 **Stop for the user to choose A, B or a mix.**
 
 ### 3. Face capture
-- [ ] Average the color of the forehead and both cheeks in every frame, with real timestamps.
-- [ ] Turn color into a pulse with the POS method, oriented so blood volume points up.
-- [ ] Heart rate from the strongest frequency between 0.7 and 3.5 Hz, checked against the spacing between peaks.
-- [ ] Quality check: face lost, movement, poor light, dropped frames, weak pulse. Each gives one plain instruction.
-- [ ] Stop the camera on finish, cancel, error and page change.
-- [ ] Tests with synthetic pulses: correct rate for clean ones, rejection of flat and random ones.
+- [x] Average the color of the forehead and both cheeks in every frame, with real timestamps.
+- [x] Turn color into a pulse with the POS method, oriented so blood volume points up.
+- [x] Heart rate from the strongest frequency between 0.7 and 3.5 Hz, checked against the spacing between peaks.
+- [x] Quality check: face lost, movement, poor light, dropped frames, weak pulse. Each gives one plain instruction.
+- [x] Stop the camera on finish, cancel, error and page change.
+- [x] Tests with synthetic pulses: correct rate for clean ones, rejection of flat and random ones.
 - [ ] User tries it a few times on a laptop and compares heart rate with the cuff.
 
 ### 4. Build the site
