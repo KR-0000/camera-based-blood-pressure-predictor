@@ -60,8 +60,9 @@ const TREND_HALF = Math.round(0.75 * FPS) // finger pulses are measured against 
 const MIN_HZ = 0.7 // 42 BPM
 const MAX_HZ = 3.5 // 210 BPM
 const MIN_SNR_DB = 0 // the pulse must hold at least as much power as everything else together
+const MAX_RIVAL = 0.5 // a real pulse stands out: no other rhythm may have more than this share of its power
 const REGION_TOLERANCE = 5 // BPM
-const MIN_REGIONS = 2 // of 3 that must agree with the combined rate
+const MIN_REGIONS = 2 // finger strips, of 3, that must agree with the combined rate
 const STEP = 0.02 // Hz between spectrum points
 const PEAK_TOLERANCE = 0.1 // relative difference allowed between spectrum and peak spacing
 
@@ -174,7 +175,7 @@ function regionPulses(samples: Sample[], source: Source): Float64Array[] {
   const color = (region: number, c: keyof Color) => resample(times, seen.map((s) => s.regions![region][c]))
 
   if (source === 'face')
-    return [0, 1, 2].map((region) => pos(color(region, 'r'), color(region, 'g'), color(region, 'b')))
+    return seen[0].regions!.map((_, region) => pos(color(region, 'r'), color(region, 'g'), color(region, 'b')))
 
   const candidates = usableColors(seen).map((c) => {
     const regions = [0, 1, 2].map((region) => dips(color(region, c)))
@@ -208,7 +209,8 @@ function spectrum(signal: Float64Array, low: number, high: number) {
 
 /**
  * Heart rate is the strongest frequency. Pulse-to-noise compares the power near it, and near its
- * double (the pulse is not a pure wave), with all the other power a pulse could occupy.
+ * double (the pulse is not a pure wave), with all the other power a pulse could occupy. The rival is
+ * the strongest other frequency, as a share of the heart rate's power.
  */
 function analyzeSpectrum(signal: Float64Array) {
   const bins = spectrum(signal, 0.6, 4.5)
@@ -223,13 +225,17 @@ function analyzeSpectrum(signal: Float64Array) {
   const width = (2 * FPS) / signal.length // how far one pure tone smears, in Hz
   let pulse = 0
   let noise = 0
+  let strongest = 0 // outside the pulse
   for (const { hz, power } of bins) {
     if (Math.abs(hz - peak) <= width || Math.abs(hz - 2 * peak) <= width) pulse += power
-    else noise += power
+    else {
+      noise += power
+      if (hz >= MIN_HZ && hz <= MAX_HZ) strongest = Math.max(strongest, power)
+    }
   }
   // A perfectly flat signal has no power at all: call that no pulse.
   const snrDb = pulse > 0 ? 10 * Math.log10(pulse / noise) : -Infinity
-  return { bpm: 60 * peak, snrDb }
+  return { bpm: 60 * peak, snrDb, rival: strongest / bins[best].power }
 }
 
 /** Heart rate from the typical time between beats, as a second opinion on the spectrum's. */
@@ -286,19 +292,21 @@ function recordingProblem(samples: Sample[], source: Source): Problem | null {
   return null
 }
 
+/** A finger's color drifts slowly, which can look like a slow pulse, so its rate is checked twice more. */
+function fingerRateAgrees(values: Float64Array, strips: Float64Array[], bpm: number) {
+  const agreeing = strips.filter((s) => Math.abs(analyzeSpectrum(s).bpm - bpm) <= REGION_TOLERANCE)
+  return agreeing.length >= MIN_REGIONS && Math.abs(peakRate(values, bpm) - bpm) <= PEAK_TOLERANCE * bpm
+}
+
 export function extractPulse(samples: Sample[], source: Source = 'face'): PulseResult {
   const problem = recordingProblem(samples, source)
   if (problem) return { ok: false, reason: problem }
 
   const regions = regionPulses(samples, source)
   const values = average(regions)
-  const { bpm, snrDb } = analyzeSpectrum(values)
-  const agreeing = regions.filter((r) => Math.abs(analyzeSpectrum(r).bpm - bpm) <= REGION_TOLERANCE)
-  const trusted =
-    snrDb >= MIN_SNR_DB &&
-    agreeing.length >= MIN_REGIONS &&
-    Math.abs(peakRate(values, bpm) - bpm) <= PEAK_TOLERANCE * bpm
-  if (!trusted) return { ok: false, reason: 'weak-pulse' }
+  const { bpm, snrDb, rival } = analyzeSpectrum(values)
+  const clear = snrDb >= MIN_SNR_DB && rival <= MAX_RIVAL
+  if (!clear || (source === 'finger' && !fingerRateAgrees(values, regions, bpm))) return { ok: false, reason: 'weak-pulse' }
 
   const times = samples.map((s) => s.t)
   const speeds = resample(times, samples.map((s) => s.motion))
