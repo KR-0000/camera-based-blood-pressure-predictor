@@ -58,9 +58,9 @@ Host as a **Render static site**, which is free and does not go to sleep. There 
 ## Steps
 
 ### 1. Model in the browser
-- [ ] Export both networks to ONNX and the 36 examples to JSON with one script, `app/export_web.py`.
-- [ ] Port `input_c` from `models/signals.py` to TypeScript: reflect padding, band-pass forward and backward as SciPy does it, two derivatives, scaling.
-- [ ] Test: all 36 estimates match Python within 0.1 mmHg.
+- [x] Export both networks to ONNX and the 36 examples to JSON with one script, `app/export_web.py`.
+- [x] Port `input_c` from `models/signals.py` to TypeScript: reflect padding, band-pass forward and backward as SciPy does it, two derivatives, scaling.
+- [x] Test: all 36 estimates match Python within 0.1 mmHg.
 
 ### 2. Clickable mockups, then choose
 Two versions in the browser with simulated data, both with the full walkthrough, on laptop and phone sizes. Use the `frontend-design` skill, then `design:design-critique`.

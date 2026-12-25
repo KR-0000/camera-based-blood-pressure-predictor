@@ -43,6 +43,7 @@ Thumbs.db
 *.hdf5
 *.joblib
 *.onnx
+!web/public/model/bp.onnx
 *.pkl
 *.zip
 *.mp4
@@ -65,3 +66,6 @@ node_modules/
 
 # 69 MB of tree files; the website does not use them. Kept locally in artifacts/selected-v1.
 app/assets/components/lightgbm_16/
+
+# Temporary design mockups
+mockups/
