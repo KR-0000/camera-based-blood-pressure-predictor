@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-const ROUTES = ['', 'examples', 'how', 'about', 'finger', 'face', 'webcam'] as const
+const ROUTES = ['', 'examples', 'how', 'about', 'finger', 'face', 'webcam', 'check'] as const
 export type Route = (typeof ROUTES)[number]
 
 const read = (): Route => {

@@ -7,7 +7,12 @@ import { fingerFrames, readFinger } from './fingerReader'
 const noFace: ReadFrame = (_, t) => ({ t, regions: null, motion: 0 })
 
 function setup(overrides: Partial<Browser> = {}, source: Source = 'face') {
-  const track = { stop: vi.fn(), addEventListener: vi.fn(), applyConstraints: vi.fn(async () => {}) }
+  const track = {
+    stop: vi.fn(),
+    addEventListener: vi.fn(),
+    applyConstraints: vi.fn(async () => {}),
+    getSettings: vi.fn(() => ({ torch: false })),
+  }
   const stream = { getTracks: () => [track], getVideoTracks: () => [track] } as unknown as MediaStream
   const video = {
     srcObject: null as MediaStream | null,
@@ -117,6 +122,29 @@ describe('torch', () => {
     await face.start()
     face.camera.stop()
     expect(JSON.stringify(face.track.applyConstraints.mock.calls)).not.toContain('torch')
+  })
+
+  it('asks again until the light is on', async () => {
+    vi.useFakeTimers()
+    const { start, track } = setup({}, 'finger')
+    await start()
+    const asked = track.applyConstraints.mock.calls.length
+    await vi.advanceTimersByTimeAsync(400)
+    expect(track.applyConstraints).toHaveBeenCalledTimes(asked + 1)
+    track.getSettings.mockReturnValue({ torch: true })
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(track.applyConstraints).toHaveBeenCalledTimes(asked + 1)
+    vi.useRealTimers()
+  })
+
+  it('does not light again after stop', async () => {
+    vi.useFakeTimers()
+    const { camera, start, track } = setup({}, 'finger')
+    await start()
+    camera.stop()
+    await vi.advanceTimersByTimeAsync(5000)
+    expectDark(track)
+    vi.useRealTimers()
   })
 
   it('goes off on stop', async () => {

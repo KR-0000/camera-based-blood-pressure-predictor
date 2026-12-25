@@ -12,6 +12,9 @@ const FAST: MediaTrackConstraints = { frameRate: { ideal: 30, min: 20 } }
 // Not "exact": a laptop with only a front webcam must still work for a finger.
 const FACING: Record<Source, string> = { face: 'user', finger: 'environment' }
 
+const TORCH_TRIES = 5
+const TORCH_WAIT = 400 // ms
+
 const ERRORS: Record<string, CameraError> = {
   NotAllowedError: 'denied',
   SecurityError: 'denied',
@@ -71,6 +74,15 @@ function setUp(track: MediaStreamTrack, torch: boolean) {
   const automatic = [{ exposureMode: 'continuous' }, { whiteBalanceMode: 'continuous' }]
   const advanced = (torch ? [...automatic, { torch }] : automatic) as MediaTrackConstraintSet[]
   void track.applyConstraints({ advanced }).catch(() => {})
+}
+
+/** Some phones ignore the flash until video is flowing, so ask again until it reports being on. */
+async function keepLighting(track: MediaStreamTrack, cancelled: () => boolean) {
+  for (let i = 0; i < TORCH_TRIES && !cancelled(); i++) {
+    if ((track.getSettings() as { torch?: boolean }).torch) return
+    setUp(track, true)
+    await new Promise((done) => setTimeout(done, TORCH_WAIT))
+  }
 }
 
 /** Call onFrame once for every new video frame. Returns a function that stops. */
@@ -144,6 +156,7 @@ export function createCamera(
       video.srcObject = stream
       const [readFrame] = await Promise.all([browser.loadReader(), video.play()])
       if (cancelled()) return
+      if (source === 'finger') void keepLighting(track, cancelled)
 
       const stopFrames = watchFrames(video, (ms) => {
         try {

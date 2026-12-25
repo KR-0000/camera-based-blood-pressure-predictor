@@ -3,6 +3,7 @@ import { Disclaimer } from './components/Disclaimer'
 import { BottomBar, Header } from './components/Header'
 import { SITE_NAME } from './links'
 import About from './pages/About'
+import Check from './pages/Check'
 import Examples from './pages/Examples'
 import Face from './pages/Face'
 import Finger from './pages/Finger'
@@ -19,6 +20,7 @@ const PAGES: Record<Route, { title: string; Page: () => React.ReactNode }> = {
   finger: { title: 'Finger', Page: Finger },
   face: { title: 'Face', Page: Face },
   webcam: { title: 'Finger on a webcam', Page: Webcam },
+  check: { title: 'Camera check', Page: Check },
 }
 
 export default function App() {
