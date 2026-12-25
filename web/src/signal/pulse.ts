@@ -1,5 +1,5 @@
-// Turns the face's skin color over time into a pulse, and says whether it can be trusted.
-// All thresholds are provisional: chosen on synthetic data, not yet checked on real faces.
+// Turns the color of a face or a fingertip over time into a pulse, and says whether it can be trusted.
+// All thresholds are provisional: chosen on synthetic data, not yet checked on real people.
 import type { Pressure } from './model'
 import { preprocess, SAMPLES } from './preprocess'
 
@@ -9,13 +9,26 @@ export interface Color {
   b: number
 }
 
+export type Source = 'face' | 'finger'
+
 export interface Sample {
   t: number // seconds
-  regions: [Color, Color, Color] | null // forehead, left cheek, right cheek; null without a face
-  motion: number // speed of the face center, in face widths per second
+  // Face: forehead, left cheek, right cheek; null without a face. Finger: three strips of the frame.
+  regions: [Color, Color, Color] | null
+  // Face: speed of its center, in face widths per second. Finger: brightness change per second.
+  motion: number
+  // Finger only: is the lens covered, and what share of pixels is at the camera's ceiling?
+  finger?: { covered: boolean; clipped: { r: number; g: number } }
 }
 
-export type Problem = 'face-lost' | 'movement' | 'too-dark' | 'dropped-frames' | 'weak-pulse'
+export type Problem =
+  | 'face-lost'
+  | 'no-finger'
+  | 'movement'
+  | 'too-dark'
+  | 'too-bright'
+  | 'dropped-frames'
+  | 'weak-pulse'
 
 export interface Pulse {
   values: Float64Array // uniform, FPS per second; higher means more blood in the skin
@@ -30,10 +43,18 @@ export const FPS = 30
 const MAX_GAP = 0.25 // s; half a beat at 120 BPM is about the most we can safely draw a line across
 const MIN_FPS = 15 // twice the fastest heart rate's second harmonic (7 Hz), rounded up
 const MIN_SECONDS = 10 // shorter than this and the heart rate is too coarse
-const MAX_LOST = 0.1 // share of frames without a face
+const MAX_LOST = 0.1 // share of frames without a face or finger
 const MIN_BRIGHTNESS = 50 // of 255; below this, sensor noise swamps a change of under 1%
-const MAX_SPEED = 0.4 // face widths per second; landmark jitter stays well below this
-const MAX_MOVING = 0.1 // share of frames faster than that
+const MIN_FINGER_RED = 40 // light through a finger is mostly red, so only red says if it is enough
+const MAX_CLIPPED = 0.1 // share of pixels at the ceiling before a color loses the pulse
+// More than maxMoving of all frames above maxSpeed spoils a recording. For a face, landmark jitter
+// stays well below the limit. A finger shifting or pressing makes brief brightness jumps, far faster
+// than a 3% pulse at 210 BPM can change.
+const MOTION: Record<Source, { maxSpeed: number; maxMoving: number }> = {
+  face: { maxSpeed: 0.4, maxMoving: 0.1 },
+  finger: { maxSpeed: 1.5, maxMoving: 0.03 },
+}
+const TREND_HALF = Math.round(0.75 * FPS) // finger pulses are measured against a 1.5 s average
 const MIN_HZ = 0.7 // 42 BPM
 const MAX_HZ = 3.5 // 210 BPM
 const MIN_SNR_DB = 0 // the pulse must hold at least as much power as everything else together
@@ -113,17 +134,52 @@ function pos(red: Float64Array, green: Float64Array, blue: Float64Array): Float6
   return sum.map((v, i) => v / count[i])
 }
 
-/** The pulse of each face region, on the even time grid. Needs at least two frames with a face. */
-function regionPulses(samples: Sample[]): Float64Array[] {
-  const seen = samples.filter((s) => s.regions)
-  const times = seen.map((s) => s.t)
-  return [0, 1, 2].map((region) => {
-    const channel = (c: keyof Color) => resample(times, seen.map((s) => s.regions![region][c]))
-    return pos(channel('r'), channel('g'), channel('b'))
+/**
+ * One color against its slow trend, upside down: more blood lets less light through the finger.
+ * The ends are mirrored (and flipped) so that drift does not leak into the first and last second.
+ */
+function dips(values: Float64Array): Float64Array {
+  const last = values.length - 1
+  const half = Math.min(TREND_HALF, last)
+  const at = (i: number) =>
+    i < 0 ? 2 * values[0] - values[-i] : i > last ? 2 * values[last] - values[2 * last - i] : values[i]
+  const level = mean(values) || 1
+  return values.map((v, i) => {
+    let sum = 0
+    for (let k = i - half; k <= i + half; k++) sum += at(k)
+    return (sum / (2 * half + 1) - v) / level
   })
 }
 
+/** Does the frame have something to read: a face, or a finger on the lens? */
+export const isVisible = (s: Sample) => s.regions !== null && s.finger?.covered !== false
+const visible = (samples: Sample[]) => samples.filter(isVisible)
+
+/** Red carries a finger pulse unless it is clipped; green is the other candidate. */
+const usableColors = (seen: Sample[]) =>
+  (['r', 'g'] as const).filter((c) => median(seen.map((s) => s.finger!.clipped[c])) <= MAX_CLIPPED)
+
 const average = (signals: Float64Array[]) => signals[0].map((_, i) => mean(signals.map((s) => s[i])))
+
+/**
+ * The pulse of each region, on the even time grid. Needs at least two visible frames.
+ * A face combines its colors (POS); a finger uses whichever single color shows the clearer pulse.
+ * Empty if both finger colors are clipped.
+ */
+function regionPulses(samples: Sample[], source: Source): Float64Array[] {
+  const seen = visible(samples)
+  const times = seen.map((s) => s.t)
+  const color = (region: number, c: keyof Color) => resample(times, seen.map((s) => s.regions![region][c]))
+
+  if (source === 'face')
+    return [0, 1, 2].map((region) => pos(color(region, 'r'), color(region, 'g'), color(region, 'b')))
+
+  const candidates = usableColors(seen).map((c) => {
+    const regions = [0, 1, 2].map((region) => dips(color(region, c)))
+    return { regions, snrDb: analyzeSpectrum(average(regions)).snrDb }
+  })
+  return candidates.sort((a, b) => b.snrDb - a.snrDb)[0]?.regions ?? []
+}
 
 /** Power at each frequency from low to high, in fine steps (a Hann-windowed Fourier transform). */
 function spectrum(signal: Float64Array, low: number, high: number) {
@@ -199,26 +255,39 @@ function peakRate(signal: Float64Array, expectedBpm: number): number {
 
 const largestGap = (times: number[]) => Math.max(0, ...times.slice(1).map((t, i) => t - times[i]))
 
+/** Too little or too much light in one finger frame? For hints while the user places the finger. */
+export function lightProblem({ regions, finger }: Sample): 'too-dark' | 'too-bright' | null {
+  if (!regions || !finger) return null
+  if (mean(regions.map((c) => c.r)) < MIN_FINGER_RED) return 'too-dark'
+  return Math.min(finger.clipped.r, finger.clipped.g) > MAX_CLIPPED ? 'too-bright' : null
+}
+
 /** The first thing wrong with the recording itself, before looking for a pulse in it. */
-function recordingProblem(samples: Sample[]): Problem | null {
+function recordingProblem(samples: Sample[], source: Source): Problem | null {
   const times = samples.map((s) => s.t)
   const duration = samples.length > 1 ? times[times.length - 1] - times[0] : 0
   if (duration < MIN_SECONDS || largestGap(times) > MAX_GAP || (samples.length - 1) / duration < MIN_FPS)
     return 'dropped-frames'
 
-  const seen = samples.filter((s) => s.regions)
+  const seen = visible(samples)
+  // Checked first for a finger: in the dark, whether the lens is covered cannot be told.
+  if (source === 'finger' && median(samples.map((s) => mean(s.regions!.map((c) => c.r)))) < MIN_FINGER_RED)
+    return 'too-dark'
   const ends = [times[0], ...seen.map((s) => s.t), times[times.length - 1]]
-  if (seen.length < (1 - MAX_LOST) * samples.length || largestGap(ends) > MAX_GAP) return 'face-lost'
-  if (median(seen.map((s) => brightness(s.regions!))) < MIN_BRIGHTNESS) return 'too-dark'
-  if (samples.filter((s) => s.motion > MAX_SPEED).length > MAX_MOVING * samples.length) return 'movement'
+  if (seen.length < (1 - MAX_LOST) * samples.length || largestGap(ends) > MAX_GAP)
+    return source === 'face' ? 'face-lost' : 'no-finger'
+  if (source === 'face' && median(seen.map((s) => brightness(s.regions!))) < MIN_BRIGHTNESS) return 'too-dark'
+  if (source === 'finger' && !usableColors(seen).length) return 'too-bright'
+  const { maxSpeed, maxMoving } = MOTION[source]
+  if (samples.filter((s) => s.motion > maxSpeed).length > maxMoving * samples.length) return 'movement'
   return null
 }
 
-export function extractPulse(samples: Sample[]): PulseResult {
-  const problem = recordingProblem(samples)
+export function extractPulse(samples: Sample[], source: Source = 'face'): PulseResult {
+  const problem = recordingProblem(samples, source)
   if (problem) return { ok: false, reason: problem }
 
-  const regions = regionPulses(samples)
+  const regions = regionPulses(samples, source)
   const values = average(regions)
   const { bpm, snrDb } = analyzeSpectrum(values)
   const agreeing = regions.filter((r) => Math.abs(analyzeSpectrum(r).bpm - bpm) <= REGION_TOLERANCE)
@@ -230,17 +299,18 @@ export function extractPulse(samples: Sample[]): PulseResult {
 
   const times = samples.map((s) => s.t)
   const speeds = resample(times, samples.map((s) => s.motion))
-  // The face samples may start or end a frame inside the recording, so match the pulse's length.
-  const moving = Array.from(values, (_, i) => speeds[Math.min(i, speeds.length - 1)] > MAX_SPEED)
+  // The visible samples may start or end a frame inside the recording, so match the pulse's length.
+  const moving = Array.from(values, (_, i) => speeds[Math.min(i, speeds.length - 1)] > MOTION[source].maxSpeed)
   return { ok: true, pulse: { values, moving, bpm, snrDb } }
 }
 
 /** The last few seconds of pulse, for drawing while recording. No quality checks. */
-export function livePulse(samples: Sample[], seconds = 6): Float64Array {
+export function livePulse(samples: Sample[], source: Source = 'face', seconds = 6): Float64Array {
   const newest = samples[samples.length - 1]?.t ?? 0
   const recent = samples.filter((s) => s.t >= newest - seconds)
-  if (recent.filter((s) => s.regions).length < 2) return new Float64Array()
-  return average(regionPulses(recent))
+  if (visible(recent).length < 2) return new Float64Array()
+  const regions = regionPulses(recent, source)
+  return regions.length ? average(regions) : new Float64Array()
 }
 
 /** Smooth (Catmull-Rom) curve through the 30 Hz values, read at the model's 125 Hz. */

@@ -3,6 +3,7 @@ import { FaceLandmarker } from '@mediapipe/tasks-vision'
 import wasmLoaderPath from '@mediapipe/tasks-vision/vision_wasm_internal.js?url'
 import wasmBinaryPath from '@mediapipe/tasks-vision/vision_wasm_internal.wasm?url'
 import type { Color, Sample } from '../signal/pulse'
+import type { ReadFrame } from './camera'
 
 export interface FaceReading {
   regions: NonNullable<Sample['regions']>
@@ -50,6 +51,22 @@ export function meanColor(image: Pick<ImageData, 'data' | 'width' | 'height'>, o
     }
   }
   return count ? { r: r / count, g: g / count, b: b / count } : null
+}
+
+/** Turn face readings into samples. Motion is how fast the face center moves. */
+export function faceFrames(readFace: ReadFace): ReadFrame {
+  let previous: (FaceReading & { t: number }) | null = null
+  return (video, t) => {
+    const face = readFace(video, performance.now())
+    const motion =
+      face && previous && t > previous.t
+        ? Math.hypot(face.center.x - previous.center.x, face.center.y - previous.center.y) /
+          face.width /
+          (t - previous.t)
+        : 0
+    previous = face && { ...face, t }
+    return { t, regions: face?.regions ?? null, motion }
+  }
 }
 
 /** Load the face model (from our own site) and return a function that reads one frame. */

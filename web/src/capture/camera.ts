@@ -1,12 +1,15 @@
-// Owns the webcam: turns it on, reads every frame, and always turns it off again.
+// Owns the camera, for a face or a fingertip: turns it on, reads every frame, and always turns it off again.
 // Frames and colors stay in this browser tab; nothing here sends anything anywhere.
-import type { Sample } from '../signal/pulse'
-import { loadFaceReader, type FaceReading, type ReadFace } from './faceReader'
+import { isVisible, type Sample, type Source } from '../signal/pulse'
+import { faceFrames, loadFaceReader, type ReadFace } from './faceReader'
+import { fingerFrames } from './fingerReader'
 
 export type CameraError = 'denied' | 'no-camera' | 'in-use' | 'failed'
 
-const VIDEO: MediaTrackConstraints = { facingMode: 'user', width: 640, height: 480, frameRate: 30 }
-const SETTLE_MS = 2000 // let automatic exposure and white balance find the face before locking them
+const SIZE: MediaTrackConstraints = { width: 640, height: 480, frameRate: 30 }
+// Not "exact": a laptop with only a front webcam must still work for a finger.
+const FACING: Record<Source, string> = { face: 'user', finger: 'environment' }
+const SETTLE_SECONDS = 2 // let automatic exposure and white balance find the subject before locking them
 
 const ERRORS: Record<string, CameraError> = {
   NotAllowedError: 'denied',
@@ -18,33 +21,50 @@ const ERRORS: Record<string, CameraError> = {
 
 export const cameraError = (error: unknown): CameraError => ERRORS[(error as Error)?.name] ?? 'failed'
 
+/** One video frame as a sample; `t` is when it was captured, in seconds. */
+export type ReadFrame = (video: HTMLVideoElement, t: number) => Sample
+
 /** Where the camera meets the browser. Tests pass fakes. */
 export interface Browser {
   openStream: () => Promise<MediaStream>
-  loadReader: () => Promise<ReadFace>
+  loadReader: () => Promise<ReadFrame>
   page: EventTarget // fires 'pagehide'
 }
 
-let reader: Promise<ReadFace> | undefined
+let faceReader: Promise<ReadFace> | undefined
 
-const realBrowser = (): Browser => ({
-  openStream: () => navigator.mediaDevices.getUserMedia({ video: VIDEO, audio: false }),
-  // Loaded once and reused; a failed download can be retried.
-  loadReader: () =>
-    (reader ??= loadFaceReader().catch((error) => {
-      reader = undefined
-      throw error
-    })),
+/** Loaded once and reused; a failed download can be retried. */
+const loadFace = () =>
+  (faceReader ??= loadFaceReader().catch((error) => {
+    faceReader = undefined
+    throw error
+  }))
+
+const realBrowser = (source: Source): Browser => ({
+  openStream: () =>
+    navigator.mediaDevices.getUserMedia({ video: { ...SIZE, facingMode: FACING[source] }, audio: false }),
+  // A finger needs no model, so none is downloaded.
+  loadReader: async () => (source === 'face' ? faceFrames(await loadFace()) : fingerFrames()),
   page: window,
 })
 
+/**
+ * Applying constraints replaces the earlier ones, so keep a list and send all of it each time.
+ * A setting the camera lacks is skipped or refused; both are fine.
+ */
+function constrain(track: MediaStreamTrack) {
+  const held: MediaTrackConstraintSet[] = []
+  return (setting: object) => {
+    held.push(setting as MediaTrackConstraintSet)
+    return track.applyConstraints({ advanced: [...held] }).catch(() => {})
+  }
+}
+
 /** Exposure that drifts by itself looks like a pulse. Not every browser can lock it. */
-async function lockExposure(track: MediaStreamTrack) {
+async function lockExposure(track: MediaStreamTrack, apply: ReturnType<typeof constrain>) {
   const can = (track.getCapabilities?.() ?? {}) as Record<string, string[] | undefined>
   for (const setting of ['exposureMode', 'whiteBalanceMode']) {
-    if (!can[setting]?.includes('manual')) continue
-    const advanced = [{ [setting]: 'manual' } as MediaTrackConstraintSet]
-    await track.applyConstraints({ advanced }).catch(() => {})
+    if (can[setting]?.includes('manual')) await apply({ [setting]: 'manual' })
   }
 }
 
@@ -72,10 +92,11 @@ function watchFrames(video: HTMLVideoElement, onFrame: (ms: number) => void): ()
   return () => cancelAnimationFrame(handle)
 }
 
-export function createFaceCamera(
+export function createCamera(
+  source: Source,
   onSample: (sample: Sample) => void,
   onError: (error: CameraError) => void,
-  browser: Browser = realBrowser(),
+  browser: Browser = realBrowser(source),
 ) {
   let session = 0 // goes up on every stop, so that slow steps can tell they were cancelled
   let cleanUp: (() => void)[] = []
@@ -104,35 +125,39 @@ export function createFaceCamera(
       const stream = await browser.openStream()
       const release = () => stream.getTracks().forEach((track) => track.stop())
       if (cancelled()) return release() // stopped while the permission question was open
+      const [track] = stream.getVideoTracks()
+      const apply = constrain(track)
+      if (source === 'finger') {
+        // Phones often misreport whether they have a flash, so just try. Off before the camera stops.
+        void apply({ torch: true })
+        const off = { advanced: [{ torch: false } as object] }
+        cleanUp.push(() => void track.applyConstraints(off).catch(() => {}))
+      }
       cleanUp.push(release, () => (video.srcObject = null))
 
-      const [track] = stream.getVideoTracks()
       track.addEventListener('ended', () => fail(new Error('Camera unplugged')))
       video.muted = true
       video.playsInline = true
       video.srcObject = stream
-      const [readFace] = await Promise.all([browser.loadReader(), video.play()])
+      const [readFrame] = await Promise.all([browser.loadReader(), video.play()])
       if (cancelled()) return
 
-      let previous: (FaceReading & { t: number }) | null = null
+      let visibleSince: number | null = null
+      let locked = false
       const stopFrames = watchFrames(video, (ms) => {
         try {
-          const face = readFace(video, performance.now())
-          const t = ms / 1000
-          const motion =
-            face && previous && t > previous.t
-              ? Math.hypot(face.center.x - previous.center.x, face.center.y - previous.center.y) /
-                face.width /
-                (t - previous.t)
-              : 0
-          previous = face && { ...face, t }
-          onSample({ t, regions: face?.regions ?? null, motion })
+          const sample = readFrame(video, ms / 1000)
+          visibleSince = isVisible(sample) ? (visibleSince ?? sample.t) : null
+          if (!locked && visibleSince !== null && sample.t - visibleSince >= SETTLE_SECONDS) {
+            locked = true
+            void lockExposure(track, apply)
+          }
+          onSample(sample)
         } catch (error) {
           fail(error)
         }
       })
-      const lock = setTimeout(() => void lockExposure(track), SETTLE_MS)
-      cleanUp.push(stopFrames, () => clearTimeout(lock))
+      cleanUp.push(stopFrames)
     } catch (error) {
       fail(error)
     }
