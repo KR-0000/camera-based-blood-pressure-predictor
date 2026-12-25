@@ -1,0 +1,14 @@
+{
+  "format_version": 1,
+  "sha256": {
+    "config.json": "df382056b2630fa15db52e2b5fdcf8feb77a5f7060f25302bfa7e62a15c8d472",
+    "samples/ppg.npz": "112dc4acf85b8a51d9040210d51b13c3f33d2416f1ac04cc05f0e6e3cab7d624",
+    "samples/provenance.json": "ba246500acf9bf124f82c101b8c15fe7cf86020393f7da42463c48206633b328",
+    "samples/references.csv": "050ec197cc0bc4595290eea9821c419c2210125378958ebf40768d5448f31457",
+    "components/multitask_resnet/seed_2026/model.pt": "8d337990ed7529fca7ae79de20e2479dc3f08960a93bee06ab9f1ffcb50967b8",
+    "components/lightgbm_16/seed_2026/dbp.txt": "557c3b21d0bfaa051362d3075a0d02c508cbc663c0eeda885b502034a9155c03",
+    "components/lightgbm_16/seed_2026/preprocessing.json": "a710ae9626c282addd934f5cf631b2710c76427a92bd641ff98d0c95f5fb1990",
+    "components/lightgbm_16/seed_2026/sbp.txt": "bff1b0516359f35131fc0df17318fc161955696f84d5cd533260587503644844",
+    "components/cnn_c/seed_2026/model.pt": "9ca31dbdb10bd82edc70601c07e57ab66c62525e59c7fd1500a7f5e0e9c14189"
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "test_accessed": true,
+  "complete": true,
+  "models": [
+    "resnet_l1",
+    "cnn_c"
+  ],
+  "seed": 2026,
+  "recordings": 1798,
+  "input_windows": 78946,
+  "accepted_windows": 77202,
+  "exclusions": {
+    "ppg:excess_zeros": 5,
+    "label:insufficient_complete_beats": 233,
+    "abp:repeated_maximum_saturation_plateaus": 1467,
+    "label:dbp_outside_range": 18,
+    "processing:ValueError:cannot convert float NaN to integer": 21
+  },
+  "label_version": "pr41_complete_beats_median_v2",
+  "seconds": 461.6628301143646,
+  "source_checksums": {
+    "Part_1.mat": "c065c97a98729c1e3426be7131d046ce48ef551a7812ad570891ed9ab9547281",
+    "Part_2.mat": "31e6c4be3468ea0dd2d295e7b2b8adf77b748c8f89a4e1a4433796e2e38bed68",
+    "Part_3.mat": "169f93eea380c1bb79f7b83f6eeb3c2df7aefbd7da734537dfc66aa6c7a1be88",
+    "Part_4.mat": "9b5123d14960725675ce0b73757636bbeacfbb0b75201a74965c009c733579a9"
+  },
+  "split_config": {
+    "fractions": [
+      0.7,
+      0.15,
+      0.15
+    ],
+    "policy_version": "record_disjoint_v1",
+    "reviewed_record_ids": [
+      "Part_1:record_0",
+      "Part_1:record_1",
+      "Part_1:record_1613",
+      "Part_1:record_2016",
+      "Part_1:record_2555",
+      "Part_1:record_105",
+      "Part_1:record_2055",
+      "Part_1:record_86",
+      "Part_1:record_87",
+      "Part_1:record_88",
+      "Part_1:record_95",
+      "Part_1:record_99",
+      "Part_2:record_536",
+      "Part_3:record_79",
+      "Part_3:record_1103",
+      "Part_4:record_1919",
+      "Part_4:record_2608"
+    ],
+    "reviewed_record_source": "Saved waveform examples and notes in eda/edaplots_rawdata.ipynb; four pilot records in eda/neurokit_feature_starter.ipynb. Identified historical examples are also included. Overall EDA preceded splitting; patient identity and additional shifted overlaps are unknown.",
+    "seed": 2026
+  },
+  "prediction_file_sha256": {
+    "resnet_l1_test_predictions.csv": "c4234c74f19e893a7ea98be135842397fea1fd6a35913242aa2201f039f2be46",
+    "cnn_c_test_predictions.csv": "1ff4797aa1eeacab8cac35533e9282d4702cb947488610ecd011c053b1a2e1f3"
+  },
+  "artifact_manifest_sha256": "696a4874ad1a26e6d0f4bdfeec14be214ca930a0d79bd2970c84aaf2ea9e9cea",
+  "source_table_sha256": "581e78eec0dd6ee345e22624b780e7f77d643ef27609e086f382c7ef29bddfd7",
+  "evaluation_date": "2026-12-09",
+  "validation_replay": "Labels and eligibility reproduced from frozen validation data before test scoring"
+}

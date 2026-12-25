@@ -1,0 +1,67 @@
+# Private datasets, exports and computed inputs
+data/raw/*
+!data/raw/.gitkeep
+*.mat
+*.npz
+*.npy
+!app/assets/samples/ppg.npz
+data/derived/
+data/dataset-build-*/
+data/dataset-build-*.npz
+
+# Local Python environments and generated files
+.venv/
+.venv-*/
+__pycache__/
+**/.ipynb_checkpoints/
+.cache/
+.vscode/
+/.github/modernize/.runtime/
+*.log
+/.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+.uv-cache/
+dist/
+build/
+*.egg-info/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Only the seed-2026 deployment bundle belongs with the app.
+/artifacts/
+/checkpoints/
+/runs/
+/outputs/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.h5
+*.hdf5
+*.joblib
+*.onnx
+*.pkl
+*.zip
+*.mp4
+/SHA256SUMS.txt
+!app/assets/components/*/seed_2026/model.pt
+
+# Local credentials
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+*.pem
+*.key
+*.pfx
+*.p12
+*.sqlite3
+
+# Website dependencies
+node_modules/
+
+# 69 MB of tree files; the website does not use them. Kept locally in artifacts/selected-v1.
+app/assets/components/lightgbm_16/
