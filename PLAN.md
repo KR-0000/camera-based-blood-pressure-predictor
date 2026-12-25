@@ -1,4 +1,4 @@
-# Plan: Optical Blood Pressure Prediction
+# Plan: Camera-Based Blood Pressure Predictor
 
 Predict blood pressure from a fingertip or face, using a camera. Laptop visitors get a QR code that opens the finger scan on their phone, so the phone layout matters as much as the laptop one.
 
