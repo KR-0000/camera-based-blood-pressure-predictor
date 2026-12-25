@@ -1,35 +1,19 @@
-"""Export the website's model, examples and test fixtures. Run: python app/export_web.py"""
+"""Write the website's model, example recordings and test answers. Run: python -m export.website"""
 
 import json
-import sys
 from pathlib import Path
-
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
 
 import numpy as np
 import onnx
 import pandas as pd
 import torch
 
-from models.runtime import load_wave_model, predict_array
-from models.signals import input_c, scale_waveforms
+from models.networks import load_networks, predict_blend
+from models.signals import model_inputs
 
-ASSETS = ROOT / "app/assets"
-WEB = ROOT / "web"
-NETWORKS = ["multitask_resnet", "cnn_c"]  # LightGBM is too large for the website.
+SAMPLES = Path(__file__).parent / "samples"  # 36 validation windows, one per recording, picked at random
+WEB = Path(__file__).resolve().parents[1] / "web"
 FIXTURE_IDS = [1, 18, 36]
-
-
-def load_networks():
-    """Return (model, preprocessing, weight) per network, weights rescaled to sum to one."""
-    config = json.loads((ASSETS / "config.json").read_text())
-    weights = [config["models"]["recommended"][name] for name in NETWORKS]
-    networks = []
-    for name, weight in zip(NETWORKS, weights):
-        model, state, _ = load_wave_model(ASSETS / "components" / name / "seed_2026")
-        networks.append((model, state, weight / sum(weights)))
-    return networks
 
 
 class Ensemble(torch.nn.Module):
@@ -37,18 +21,18 @@ class Ensemble(torch.nn.Module):
 
     def __init__(self, networks):
         super().__init__()
-        self.models = torch.nn.ModuleList(model for model, _, _ in networks)
-        self.states = [state for _, state, _ in networks]
-        self.weights = [weight for _, _, weight in networks]
+        self.models = torch.nn.ModuleList(network for network, _, _ in networks.values())
+        self.scalings = [scaling for _, scaling, _ in networks.values()]
+        self.shares = [share for _, _, share in networks.values()]
 
     def forward(self, x):
         total = 0
-        for model, state, weight in zip(self.models, self.states, self.weights):
-            mean = x.new_tensor(state["channel_mean"])[None, :, None]
-            scale = x.new_tensor(state["channel_scale"])[None, :, None]
-            output = model((x - mean) / scale)
-            mmhg = output * output.new_tensor(state["target_scale"])
-            total = total + weight * (mmhg + output.new_tensor(state["target_mean"]))
+        for model, scaling, share in zip(self.models, self.scalings, self.shares):
+            mean = x.new_tensor(scaling["channel_mean"])[None, :, None]
+            spread = x.new_tensor(scaling["channel_scale"])[None, :, None]
+            output = model((x - mean) / spread)
+            mmhg = output * output.new_tensor(scaling["target_scale"])
+            total = total + share * (mmhg + output.new_tensor(scaling["target_mean"]))
         return total
 
 
@@ -74,21 +58,13 @@ def export_onnx(networks, path):
     onnx.save(proto, path)
 
 
-def python_estimates(networks, inputs):
-    """The reference answer: the same ensemble through the existing PyTorch path."""
-    return sum(
-        weight * predict_array(model, scale_waveforms(inputs, state), state)
-        for model, state, weight in networks
-    )
-
-
 def floats(values):
     """Shortest decimals that read back as the same float32 values."""
     return [float(str(value)) for value in np.asarray(values, dtype=np.float32)]
 
 
 def fixture(name, raw):
-    return {"name": name, "raw": floats(raw), "expected": [floats(c) for c in input_c(raw[None])[0]]}
+    return {"name": name, "raw": floats(raw), "expected": [floats(c) for c in model_inputs(raw[None])[0]]}
 
 
 def write_json(path, data):
@@ -97,9 +73,9 @@ def write_json(path, data):
 
 
 def main():
-    with np.load(ASSETS / "samples/ppg.npz", allow_pickle=False) as data:
+    with np.load(SAMPLES / "ppg.npz", allow_pickle=False) as data:
         signals, window_ids = data["ppg"], data["window_ids"].astype(str)
-    references = pd.read_csv(ASSETS / "samples/references.csv").set_index("window_id").loc[window_ids]
+    references = pd.read_csv(SAMPLES / "references.csv").set_index("window_id").loc[window_ids]
     networks = load_networks()
     export_onnx(networks, WEB / "public/model/bp.onnx")
 
@@ -116,7 +92,7 @@ def main():
     cases.append(fixture("zero gaps", gaps))
     estimates = [
         {"id": i, "sbp": float(sbp), "dbp": float(dbp)}
-        for i, (sbp, dbp) in enumerate(python_estimates(networks, input_c(signals)), start=1)
+        for i, (sbp, dbp) in enumerate(predict_blend(networks, model_inputs(signals)), start=1)
     ]
     write_json(WEB / "src/signal/fixtures.json", {"inputs": cases, "estimates": estimates})
 

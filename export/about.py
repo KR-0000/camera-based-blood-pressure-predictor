@@ -1,29 +1,23 @@
-"""Export the numbers and signals shown on the website's About page.
+"""Write the numbers and signals shown on the website's About page. Run: python -m export.about
 
-Run after preparing the data (SETUP.md): python reports/export_about.py
+Needs the cleaned data (see README.md).
 """
 
 import json
-import sys
 from collections import Counter
 from pathlib import Path
-
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
 
 import numpy as np
 import pandas as pd
 
-from app.export_web import load_networks, write_json
-from cleaning.clean_data import read_record
 from cleaning.pipeline import clean_abp
 from data.bp_utils import complete_beats
-from models.pressure_metrics import CUTS
-from models.runtime import predict_array
-from models.signals import scale_waveforms, waveform_channels
+from export.website import write_json
+from models.dataset import PREPARED, load_split, raw_windows, recordings
+from models.networks import load_networks, predict, predict_blend
+from models.train import RANGES
 
-PREPARED = ROOT / "data/derived/prepared"
-VALIDATION = ROOT / "data/derived/selected_inputs/validation"
+ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "web/src/components/about/data.json"
 
 KEPT = "Part_1:record_2350:window_29"  # a slow drift that the filter visibly removes
@@ -37,36 +31,18 @@ REASONS = {
 HISTOGRAM_EDGES = {"sbp": range(60, 201, 10), "dbp": range(40, 151, 10)}
 
 
-def window_signals(window_id, records):
+def window_signals(window_id):
     record_id, index = window_id.rsplit(":window_", 1)
-    start = int(index) * 625
-    return read_record(records[record_id])[start : start + 625, :2].T.astype(np.float32)
+    return raw_windows(recordings()[record_id])[int(index)].T
 
 
 def rounded(values, digits):
     return [round(float(value), digits) for value in values]
 
 
-def predict_validation():
-    """Each network's estimates for the saved validation inputs, then the weighted blend."""
-    filtered = np.load(VALIDATION / "bandpass.npy", mmap_mode="r")
-    edges = np.load(VALIDATION / "c_edges.npy", mmap_mode="r")
-    networks = load_networks()
-    batches = []
-    for start in range(0, len(filtered), 4000):
-        rows = slice(start, start + 4000)
-        x = waveform_channels(filtered[rows], "derivatives")
-        x[:, 1:, :5], x[:, 1:, -5:] = edges[rows][:, :, :5], edges[rows][:, :, 5:]
-        batches.append([predict_array(m, scale_waveforms(x, state), state) for m, state, _ in networks])
-    resnet, cnn = (np.concatenate(parts) for parts in zip(*batches))
-    weights = [weight for _, _, weight in networks]
-    return resnet, cnn, weights[0] * resnet + weights[1] * cnn, weights
-
-
 def main():
     summary = json.loads((PREPARED / "preparation_summary.json").read_text())
     test = json.loads((ROOT / "reports/final/demo_test_evaluation.json").read_text())
-    records = {record["source_record_id"]: record for record in summary["records"]}
 
     # Counts. The preparation covers training and validation; the test pieces were counted separately.
     splits = {row["split"]: row["included"] for row in summary["coverage"]}
@@ -85,22 +61,27 @@ def main():
     assert all(sum(h["counts"]) == len(table) for h in histograms.values())
 
     # Errors on the validation recordings, in mmHg.
-    actual = pd.read_csv(VALIDATION / "ids.csv", usecols=["sbp", "dbp"]).to_numpy()
+    inputs, actual = load_split("validation")
+    networks = load_networks()
     guess = table[table["split"] == "train"][["sbp", "dbp"]].median().to_numpy()
-    resnet, cnn, both, weights = predict_validation()
-    estimates = {"guess": np.broadcast_to(guess, actual.shape), "cnn": cnn, "resnet": resnet, "both": both}
+    both = predict_blend(networks, inputs)
+    estimates = {"guess": np.broadcast_to(guess, actual.shape)}
+    for name in ("cnn", "resnet"):
+        network, scaling, _ = networks[name]
+        estimates[name] = predict(network, inputs, scaling)
+    estimates["both"] = both
     errors = {name: rounded(np.abs(e - actual).mean(axis=0), 2) for name, e in estimates.items()}
-    group = np.searchsorted(CUTS["sbp"], actual[:, 0], side="left")
+    group = np.searchsorted(RANGES["sbp"], actual[:, 0])
     ranges = [
         {
             "windows": int((group == i).sum()),
             "error": round(float(np.abs(both - actual)[group == i, 0].mean()), 2),
             "bias": round(float((both - actual)[group == i, 0].mean()), 2),
         }
-        for i in range(len(CUTS["sbp"]) + 1)
+        for i in range(len(RANGES["sbp"]) + 1)
     ]
 
-    ppg, abp = window_signals(KEPT, records)
+    ppg, abp = window_signals(KEPT)
     pressure = clean_abp(abp)
     peaks, lows = complete_beats(pressure)
     write_json(OUTPUT, {
@@ -108,16 +89,16 @@ def main():
         "removed": dict(removed.most_common()),
         "histograms": histograms,
         "guess": rounded(guess, 1),
-        "weights": rounded(weights, 3),
+        "weights": rounded([share for _, _, share in networks.values()], 3),
         "errors": errors,
-        "systolicRanges": {"cuts": CUTS["sbp"], "groups": ranges},
+        "systolicRanges": {"cuts": RANGES["sbp"], "groups": ranges},
         "example": {
             "ppg": rounded(ppg, 4),
             "abp": rounded(pressure, 1),
             "peaks": peaks[1:].tolist(),  # the first peak has no low before it, so it is not used
             "lows": lows.tolist(),
         },
-        "removedExample": rounded(window_signals(REMOVED, records)[1], 1),
+        "removedExample": rounded(window_signals(REMOVED)[1], 1),
     })
 
 

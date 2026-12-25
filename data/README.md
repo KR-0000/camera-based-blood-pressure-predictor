@@ -123,8 +123,8 @@ Use a single row mask for each signal, label and ID so they stay aligned. The lo
 
 [The preparation pipeline](../cleaning/pipeline.py) filters the arterial pressure waveform and uses [complete beats](bp_utils.py) to establish the reference pressures. At least two complete beats are required. The targets are the medians of the systolic peaks and the corresponding diastolic minima. The [review](../configs/preprocessing_review.json) explains the accepted settings and known failure cases.
 
-The [waveform models](../models/signals.py) use the filtered PPG and its first two derivatives. The tree model uses 16 pulse features from the same window. At inference time the app needs only PPG and a window ID. Reference pressures are displayed separately.
+The [networks](../models/networks.py) read the filtered PPG and its first two derivatives, made by [signals.py](../models/signals.py). They never see the arterial pressure.
 
 ## Reproduce the data
 
-[SETUP.md](../SETUP.md) lists the commands. The raw files, processed archive, prepared table and training inputs stay local. Each recording belongs to one split. Patient identities are unavailable.
+[README.md](../README.md#run-the-python-side) lists the commands. The raw files, processed archive, prepared table and training inputs stay local. Each recording belongs to one split. Patient identities are unavailable.

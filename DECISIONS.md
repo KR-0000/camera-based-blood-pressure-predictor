@@ -1,21 +1,40 @@
-# Why the app uses this ensemble
+# Why it is built this way
 
-The app combines an 80% multitask ResNet, a 13% short CNN and a 7% LightGBM model. It runs the 2026 fit. The [saved validation results](reports/final/selected_metrics.csv) average the errors of three fits, one per seed, across 75,601 windows. For the 2026 fit alone the systolic and diastolic mean absolute errors were **11.29 and 5.77 mmHg**.
+All errors are average absolute errors in mmHg, systolic / diastolic, on validation recordings.
 
-## What changed the choice
+## The models
 
-| Experiment | What we learned |
+| Question | What we found |
 | --- | --- |
-| Reference labels | Secondary peaks could distort whole-window or peak-average labels. The [reviewed rule](configs/preprocessing_review.json) takes medians across complete beats. A stricter candidate also rejected usable windows, so the team kept the reviewed rule. |
-| Pulse features | Adding two shape features to the original 14 reduced LightGBM validation error from 14.53 / 7.30 to 13.69 / 6.96 mmHg. |
-| Signal boundaries | Filtering and computing both derivatives before trimming the reflected signal reduced short-CNN error from 13.30 / 6.68 to 12.99 / 6.59. Increasing the receptive field with dilation helped on the inner split but failed to improve the original validation result. |
-| Pressure weighting | The weighted CNN scored 13.37 / 6.77. The pressure-balanced feature network increased diastolic error by 6.16%, exceeding the preselected 3% tolerance. Both findings favored uniform weighting. |
-| Ensemble | The first residual blend reached 11.61 / 5.98. The selected combination reached 11.38 / 5.81. A regression-only blend had lower systolic error and higher diastolic error. The team kept the weights fixed after selection on recordings within training. |
+| How to get the true pressure? | Small secondary bumps distort the highest and lowest points of a window. The label is the median over complete heartbeats. [Review](configs/preprocessing_review.json) |
+| What should the networks read? | The filtered pulse, its slope and its curvature. Filtering before trimming the ends improved the short CNN from 13.30 / 6.68 to 12.99 / 6.59. |
+| Should rare pressures count more? | No. Weighting them more made the short CNN worse: 13.37 / 6.77. |
+| Why two networks? | Together they score 11.35 / 5.80. The ResNet alone scores 11.45 / 5.84, so the second one helps only a little. |
+| Why not LightGBM? | The original project also mixed in a tree model at 7%. It changed the result to 11.29 / 5.77, but it is a 69 MB file that needs a Python library. Too heavy for a web page. |
 
-## What the scores cover
+The scores of 12.99, 13.30 and 13.37 average three training runs. The others are from the one run used on the website. Saved scores of the original experiments are in [reports/final](reports/final).
 
-Five-second PPG windows contain 625 samples at 125 Hz. Exact recording duplicates were excluded and each recording stayed in one split. Patient identities are unknown. Development used 363,965 training windows and 75,601 validation windows. See [signal processing](models/signals.py), [training settings](configs/selected_models.json), and [reproduction commands](SETUP.md).
+## The camera
 
-On validation windows above 180 mmHg systolic, the ensemble underestimated the reference by **28.05 mmHg** on average. At or below 90 mmHg it overestimated by **22.36 mmHg**. Those errors limit the usefulness of the overall average. [Pressure range results](reports/final/pressure_summary.csv)
+Finger-sensor windows were altered to look like camera signals ([camera_stress.py](reports/camera_stress.py), 1,200 recordings):
 
-The [held-out scores](reports/final/demo_test_metrics.csv) cover the original standalone ResNet and short CNN. The ensemble has validation scores only. All these measurements used contact PPG. For camera input, verify pulse quality and compare aligned recordings against reference measurements before interpreting a pressure estimate.
+| Signal | Systolic | Diastolic |
+| --- | ---: | ---: |
+| Original | 11.72 | 6.04 |
+| 30 frames a second | 11.77 | 6.14 |
+| 30 frames a second, no sensor units | 13.35 | 6.78 |
+| 30 frames a second, no sensor units, 10 dB noise | 18.71 | 10.81 |
+| *Always guessing the median* | *17.85* | *8.69* |
+
+Frame rate barely matters; noise does. So the website shows a blood pressure only when the pulse is clearer than 10 dB and the camera keeps up at least 18 frames a second. Otherwise it shows heart rate only, or asks for another try.
+
+- **Finger first.** A fingertip on a phone's flash gives a stronger signal than a face, and is closer to the finger sensors the networks learned from.
+- **15 seconds.** Heart rate is steadier over a longer recording. The networks still read 5 seconds at a time, and the website shows the median and the range.
+- **In the browser.** No server is needed, so hosting is free and video stays on the device.
+- **MediaPipe stays at 0.10.35.** Newer versions send usage data to Google.
+
+## Limits
+
+- Recordings, not patients, are kept apart between training and testing. The data has no patient identities.
+- The test recordings were used once, for two earlier single models: ResNet 11.48 / 5.70 and short CNN 13.29 / 6.36.
+- No camera prediction has been compared with a blood pressure monitor.
