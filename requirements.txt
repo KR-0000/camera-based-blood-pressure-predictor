@@ -8,6 +8,6 @@ joblib==1.6.0
 scikit-learn==1.9.1
 matplotlib==3.11.2
 ipykernel==7.3.0
-notebook==7.6.2
+notebook==7.6.3
 onnx==1.24.0
 onnxscript==0.7.2
