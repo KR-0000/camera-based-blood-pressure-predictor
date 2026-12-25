@@ -1,12 +1,12 @@
-# Plan: Optical Blood Pressure
+# Plan: Optical Blood Pressure Prediction
 
-Predict blood pressure from a fingertip or face, using a camera.
+Predict blood pressure from a fingertip or face, using a camera. Laptop visitors get a QR code that opens the finger scan on their phone, so the phone layout matters as much as the laptop one.
 
 Updated 2026-12-24. An educational portfolio project, to finish in one sitting of 5 to 6 hours. Work through the steps in order and commit after each one.
 
 ## What a visitor gets
 
-A website that uses the webcam to read a pulse from the face, then runs our neural networks on that signal, live, in the visitor's browser.
+A website that uses the camera to read a pulse from a fingertip or face, then runs our neural networks on that signal, live, in the visitor's browser.
 
 | Page | What it does |
 | --- | --- |
@@ -80,6 +80,7 @@ Mockups A and B were reviewed. B was dropped. `mockups/BRIEF_C.md` describes ver
 - [ ] User tries it a few times on a laptop and compares heart rate with the cuff.
 
 ### 4. Build the site
+- [ ] QR code made in the browser from the site's own address, opening the finger scan directly.
 - [ ] All four pages in the approved design, plus the demo video player. The demo never starts by itself or covers the page.
 - [ ] How it works includes the two tables above and the errors at extremes: about 28 mmHg too low above 180 systolic, about 22 mmHg too high at 90 or below.
 
