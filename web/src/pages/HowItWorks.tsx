@@ -4,8 +4,6 @@ import { StepDrawing } from '../art/StepDrawing'
 import { primaryButton, secondaryButton } from '../components/button'
 import { Dialog } from '../components/Dialog'
 import { Page } from '../components/Page'
-import { Strip } from '../components/Strip'
-import { usePhone } from '../useMediaQuery'
 
 /* phones have no room for the five names, so the buttons become dots */
 function Timeline({ at, onPick }: { at: number; onPick: (step: number) => void }) {
@@ -73,56 +71,47 @@ function AccuracyDialog({ onClose }: { onClose: () => void }) {
 }
 
 export default function HowItWorks() {
-  const phone = usePhone()
-  /* -1 is the overview: the three drawings that phones see first */
-  const [chosen, setChosen] = useState(-1)
+  const [at, setAt] = useState(0)
   const [asking, setAsking] = useState(false)
-  const at = phone ? chosen : Math.max(0, chosen)
   const step = STEPS[at]
   const last = at === STEPS.length - 1
 
   return (
     <Page className="pt-[22px] pb-[18px] phone:pt-2.5 phone:pb-3">
       <h1 className="text-center phone:text-[22px] squat:sr-only">How it works</h1>
-      <Timeline at={at} onPick={setChosen} />
+      <Timeline at={at} onPick={setAt} />
       <div className="mt-4 flex items-center justify-center gap-3.5 phone:mt-0.5 phone:justify-between">
         <button
           type="button"
           className={`${secondaryButton} w-[150px] phone:min-h-11 phone:w-[118px] phone:px-2`}
-          disabled={at < 0 || (at === 0 && !phone)}
-          onClick={() => setChosen(at - 1)}
+          disabled={at === 0}
+          onClick={() => setAt(at - 1)}
         >
           Back
         </button>
         <p className="hidden font-semibold whitespace-nowrap phone:block squat:text-[15px]">
-          {step ? `Step ${at + 1} of ${STEPS.length}` : 'Overview'}
+          Step {at + 1} of {STEPS.length}
         </p>
         <button
           type="button"
           className={`${primaryButton} w-[150px] phone:min-h-11 phone:w-[118px] phone:px-2`}
-          onClick={() => setChosen(last ? 0 : at + 1)}
+          onClick={() => setAt(last ? 0 : at + 1)}
         >
           {last ? 'Start again' : 'Next'}
         </button>
       </div>
 
-      {step ? (
-        <section className="mt-[18px] grid grid-cols-[minmax(0,4fr)_minmax(0,7fr)] items-center gap-8 rounded-xl bg-white px-7 py-[26px] phone:mt-2.5 phone:flex phone:flex-1 phone:flex-col phone:items-stretch phone:gap-2 phone:p-3.5 squat:px-3 squat:py-2.5">
-          <div aria-live="polite">
-            <h2 className="text-2xl phone:text-[19px]">
-              {at + 1}. {step.name}
-            </h2>
-            <p className="mt-2.5 text-ink-2 phone:mt-1 phone:text-[15px] phone:leading-[1.4]">{step.text}</p>
-          </div>
-          <div className="relative h-[clamp(210px,calc(100dvh-450px),360px)] big:h-[clamp(210px,calc(80dvh-450px),360px)] phone:h-auto phone:min-h-[170px] phone:flex-1">
-            <StepDrawing step={step} />
-          </div>
-        </section>
-      ) : (
-        <div className="mt-3.5 flex-1">
-          <Strip className="phone:grid-cols-1 phone:gap-7 phone:border-0" />
+      <section className="mt-[18px] grid grid-cols-[minmax(0,4fr)_minmax(0,7fr)] items-center gap-8 rounded-xl bg-white px-7 py-[26px] phone:mt-2.5 phone:flex phone:flex-1 phone:flex-col phone:items-stretch phone:gap-2 phone:p-3.5 squat:px-3 squat:py-2.5">
+        <div aria-live="polite">
+          <h2 className="text-2xl phone:text-[19px]">
+            {at + 1}. {step.name}
+          </h2>
+          <p className="mt-2.5 text-ink-2 phone:mt-1 phone:text-[15px] phone:leading-[1.4]">{step.text}</p>
         </div>
-      )}
+        <div className="relative h-[clamp(210px,calc(100dvh-450px),360px)] big:h-[clamp(210px,calc(80dvh-450px),360px)] phone:h-auto phone:min-h-[170px] phone:flex-1">
+          <StepDrawing step={step} />
+        </div>
+      </section>
 
       {/* one place on every step: under a card of constant height, so it never moves */}
       <button

@@ -11,12 +11,14 @@ export function Disclaimer({ route }: { route: Route }) {
       This is an <b className="font-semibold text-ink underline underline-offset-2">educational prototype</b>.{' '}
       {home && (
         <span className="phone:hidden">
-          Its machine learning models were built by cleaning and preparing hospital data, then training and evaluating
-          them on it. The live camera part is experimental and not for clinical use, so please keep your doctor.
+          It was built by processing hospital recordings, then training and evaluating machine learning models on them.
+          The live camera part is experimental and not for clinical use, so trust a blood pressure cuff over this
+          website.
         </span>
       )}
       <span className={home ? 'hidden phone:inline' : ''}>
-        Live camera predictions are experimental and not for clinical use, so please keep your doctor.
+        Live camera predictions are experimental and not for clinical use, so trust a blood pressure cuff over this
+        website.
       </span>
     </p>
   )

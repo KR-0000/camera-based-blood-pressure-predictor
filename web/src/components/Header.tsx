@@ -51,7 +51,7 @@ export function Header({ route }: { route: Route }) {
         <TabLinks route={route} className="flex min-h-11 items-center text-[17px] whitespace-nowrap compact:text-[16px]" />
       </nav>
       <div className="flex items-center gap-5 text-[15px] whitespace-nowrap text-ink-2 compact:gap-3.5 compact:text-[14px]">
-        <span className="tight:max-w-[110px] tight:leading-[1.3] tight:whitespace-normal phone:hidden">
+        <span className="tight:max-w-[136px] tight:leading-[1.3] tight:whitespace-normal phone:hidden">
           <BuiltBy />
         </span>
         <GitHubLink iconOnPhone />

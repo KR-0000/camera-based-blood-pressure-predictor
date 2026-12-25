@@ -6,7 +6,6 @@ import { FilmDialog } from '../components/FilmDialog'
 import { FaceIcon, FingerIcon, PlayIcon } from '../components/Icons'
 import { Page } from '../components/Page'
 import { QrDialog } from '../components/QrDialog'
-import { Strip } from '../components/Strip'
 import { usePhone } from '../useMediaQuery'
 
 const tryButton =
@@ -92,7 +91,6 @@ export default function Home() {
           </div>
         </div>
       </div>
-      <Strip className="phone:hidden" />
 
       {dialog === 'qr' && <QrDialog offerWebcam onClose={() => setDialog(null)} />}
       {dialog === 'film' && (
