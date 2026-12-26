@@ -34,7 +34,7 @@ Three things to know about these numbers:
 3. **Clean it.** A band-pass filter keeps 0.5 to 8 Hz. The networks read the filtered pulse, its slope and its curvature.
 4. **Predict.** A ResNet (61,042 parameters) and a short CNN (13,378) each predict both pressures, and the website mixes their answers 86% to 14%.
 
-[docs/code-tour.md](docs/code-tour.md) walks through the code, and [DECISIONS.md](DECISIONS.md) explains why it is built this way.
+[docs/code-tour.md](docs/code-tour.md) walks through the data, the models and the website's code, and [DECISIONS.md](DECISIONS.md) explains why it is built this way.
 
 ## Run the website
 
