@@ -7,7 +7,7 @@ const STEPS: Record<ScanKind, string[]> = {
   finger: [
     'Lay a finger over the main back camera.',
     'Rest its tip on the edge of the light, so that the light shines through.',
-    'When the circle is red, hold still for 15 seconds.',
+    'When the circle is red, hold still for up to 35 seconds.',
   ],
   webcam: [
     'Cover the webcam with your fingertip.',
@@ -32,6 +32,7 @@ export function ReadyScreen({ kind, onStart }: { kind: ScanKind; onStart: () => 
       <h1 className="text-[28px] phone:text-[23px]">Try it with your {kind === 'face' ? 'face' : 'finger'}</h1>
       {kind === 'finger' && <FingerOnCamera />}
       {kind === 'webcam' && <p className="text-[15px] text-ink-2">A webcam can show your heart rate only.</p>}
+      {kind === 'finger' && <p className="text-[15px] text-ink-2">This reads your heart rate.</p>}
       <ul className="grid gap-1.5">
         {steps.map((step) => (
           <li key={step}>{step}</li>

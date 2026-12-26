@@ -93,7 +93,7 @@ function spread(values: ArrayLike<number>): number {
   return Math.sqrt(sum / values.length)
 }
 
-function median(values: number[]): number {
+export function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b)
   const middle = sorted.length >> 1
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
@@ -199,6 +199,15 @@ function usablePatches(seen: Sample[]) {
     .map((c) => ({ c, levels: patches.map((i) => median(seen.map((s) => s.regions![i][c]))) }))
     .map(({ c, levels }) => ({ c, levels, patches: patches.filter((i) => usable(levels[i], c)) }))
     .filter((color) => color.patches.length >= MIN_PATCHES * patches.length)
+}
+
+/** The average red of the usable finger patches on the even time grid; empty if too few are usable. */
+export function redLevel(samples: Sample[]): Float64Array {
+  const seen = visible(samples)
+  const red = seen.length > 1 ? usablePatches(seen).find(({ c }) => c === 'r') : undefined
+  if (!red) return new Float64Array()
+  const even = removeJumps(red.patches.map((i) => seen.map((s) => s.regions![i].r)))
+  return resample(seen.map((s) => s.t), even[0].map((_, k) => mean(even.map((patch) => patch[k]))))
 }
 
 const average = (signals: Float64Array[]) => signals[0].map((_, i) => mean(signals.map((s) => s[i])))

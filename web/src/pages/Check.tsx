@@ -72,7 +72,7 @@ export default function Check() {
       },
       onUpdate: setUpdate,
       onRecorded: ({ result }) =>
-        finish(result.ok ? `pulse ${result.pulse.bpm.toFixed(0)} BPM, ${result.pulse.snrDb.toFixed(1)} dB` : result.reason),
+        finish(result.ok ? `pulse ${result.pulse.bpm.toFixed(0)} BPM` : result.reason),
       onError: (error) => finish(`camera: ${error}`),
     })
     void scan.current.start(video.current!)

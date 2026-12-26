@@ -43,6 +43,12 @@ function ShowQrCode({ className }: { className: string }) {
   )
 }
 
+const SeeExamples = () => (
+  <a className={primaryButton} href="#/examples">
+    Try real recordings
+  </a>
+)
+
 /** Why there is a heart rate but no blood pressure, and what to do about it. */
 function HeartRateOnly({ kind, onAgain }: { kind: ScanKind; onAgain: () => void }) {
   const phone = usePhone()
@@ -53,11 +59,11 @@ function HeartRateOnly({ kind, onAgain }: { kind: ScanKind; onAgain: () => void 
       <>
         <p className="max-w-[44ch]">
           {kind === 'face'
-            ? 'Your webcam picked up your heart rate. Blood pressure needs a clearer signal than most webcams give. Try your finger on a phone.'
-            : 'A webcam can read your heart rate. For blood pressure, try your finger on a phone.'}
+            ? 'Your webcam picked up your heart rate. Blood pressure needs a clearer signal than most webcams give.'
+            : 'A webcam can read your heart rate, but not clearly enough for blood pressure.'}
         </p>
         <div className="flex flex-wrap justify-center gap-3">
-          <ShowQrCode className={primaryButton} />
+          <SeeExamples />
           <Again onAgain={onAgain} className={secondaryButton} />
         </div>
       </>
@@ -66,18 +72,12 @@ function HeartRateOnly({ kind, onAgain }: { kind: ScanKind; onAgain: () => void 
   return (
     <>
       <p className="max-w-[44ch]">
-        We could read your heart rate, but the signal was not clear enough for a blood pressure prediction.{' '}
-        {kind === 'face'
-          ? 'Your finger gives a clearer signal.'
-          : 'Rest your hand on a table, press gently and try again.'}
+        We could read your heart rate. Blood pressure needs a much clearer signal than a phone camera usually gets. See
+        it work on real pulse recordings instead.
       </p>
       <div className="flex flex-wrap justify-center gap-3">
-        {kind === 'face' && (
-          <a className={primaryButton} href="#/finger">
-            Try your finger
-          </a>
-        )}
-        <Again onAgain={onAgain} className={kind === 'face' ? secondaryButton : primaryButton} />
+        <SeeExamples />
+        <Again onAgain={onAgain} className={secondaryButton} />
       </div>
     </>
   )

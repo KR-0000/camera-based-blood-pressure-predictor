@@ -66,7 +66,7 @@ export default function Home() {
               <TryButton
                 icon={<FingerIcon className="size-[26px]" />}
                 title="Try it with your finger"
-                detail="Using your phone's camera"
+                detail="Heart rate, using your phone's camera"
                 onClick={tryFinger}
               />
               <TryButton

@@ -28,7 +28,7 @@ export function QrDialog({ onClose, offerWebcam = false }: { onClose: () => void
         <path d={squares} fill="#000" />
       </svg>
       <p className="phone:px-4 phone:pb-4">
-        Use your phone to scan your finger for a live blood pressure prediction. The QR code directs you to this
+        Use your phone to read your heart rate from your finger. The QR code directs you to this
         website.
       </p>
       {offerWebcam && (

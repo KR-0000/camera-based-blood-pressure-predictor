@@ -1,10 +1,12 @@
 // One scan from start to finish: help the visitor get into position, record 15 seconds, then predict.
-// If the first 15 seconds hold no clear pulse, keep recording and use the clearest 15 seconds instead.
+// If the first 15 seconds hold no clear pulse, keep recording. In the end a face uses its clearest 15 seconds,
+// and a finger, whose pulse can be very faint, uses the whole recording for a heart rate.
 import { estimate } from '../signal/model'
 import {
   extractPulse, isVisible, lightProblem, livePulse, MAX_GAP, modelWindows, MOTION, summarize,
   type Problem, type Pulse, type PulseResult, type Sample, type Source,
 } from '../signal/pulse'
+import { steadyRate } from '../signal/steadyRate'
 import { createCamera, type CameraError } from './camera'
 
 export const RECORD_SECONDS = 15
@@ -78,6 +80,13 @@ export function bestLook(looks: Look[]): Look {
   return last.result.ok ? { ...last, result: { ok: false, reason: 'weak-pulse' } } : last
 }
 
+/** A heart rate from everything recorded. Too faint for more, so its clearness is left at nothing. */
+function faintPulse(samples: Sample[], failed: Look): Look {
+  const bpm = steadyRate(samples)
+  if (bpm !== null) return { samples, result: { ok: true, pulse: { values: new Float64Array(), moving: [], bpm, snrDb: -Infinity } } }
+  return failed.result.ok ? { ...failed, result: { ok: false, reason: 'weak-pulse' } } : failed
+}
+
 export async function analyze({ samples, result }: Look): Promise<ScanResult> {
   if (!result.ok) return result
   const fps = frameRate(samples)
@@ -144,7 +153,7 @@ export function createScan(source: Source, { onSample: log, onUpdate, onRecorded
       const clear = look.result.ok && clearEnough(samples, look.result.pulse)
       if (clear || recorded >= MAX_SECONDS) {
         camera.stop()
-        onRecorded(clear ? look : bestLook(looks))
+        onRecorded(clear ? look : source === 'finger' ? faintPulse(recording, look) : bestLook(looks))
         return
       }
     }
