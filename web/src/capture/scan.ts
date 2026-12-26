@@ -19,7 +19,7 @@ const LOOK_TOLERANCE = 4 // BPM
 const STEADY_SECONDS = 3 // in position this long before recording starts, so brightness can settle
 const HINT_DELAY = 0.3 // s; ignore shorter lapses so that messages do not flicker
 const LIVE_INTERVAL = 0.1 // s between updates of the drawn signal
-export const MIN_MODEL_FPS = 18 // slower cameras lose the pulse shape: the model does no better than guessing
+const MIN_MODEL_FPS = 18 // slower cameras lose the pulse shape: the model does no better than guessing
 const MIN_MODEL_SNR_DB = 10 // above this the model beats guessing, though only a little: see DECISIONS.md
 
 /** The face outline on screen, as shares of the frame height, so it is a circle on any camera. */

@@ -16,7 +16,6 @@ __pycache__/
 **/.ipynb_checkpoints/
 .cache/
 .vscode/
-/.github/modernize/.runtime/
 *.log
 /.ruff_cache/
 .pytest_cache/
@@ -31,7 +30,6 @@ build/
 Thumbs.db
 
 # Saved models: only the weights the website uses belong here.
-/artifacts/
 /checkpoints/
 /runs/
 /outputs/
@@ -61,15 +59,3 @@ Thumbs.db
 
 # Website dependencies
 node_modules/
-
-# Temporary design mockups
-mockups/
-
-# Temporary camera test page
-web/trial.html
-
-# Color averages from camera tests
-data/camera-trials/
-
-# Trials shared from the camera check page
-camera-check*.txt

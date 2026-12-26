@@ -1,5 +1,5 @@
 // Turns the color of a face or a fingertip over time into a pulse, and says whether it can be trusted.
-// All thresholds are provisional: chosen on synthetic data, not yet checked on real people.
+// The thresholds were chosen on synthetic data. Only a few real phones and webcams have been tried.
 import type { Pressure } from './model'
 import { preprocess, SAMPLES } from './preprocess'
 
@@ -163,7 +163,7 @@ function dips(values: Float64Array): Float64Array {
  * A phone corrects its brightness in sudden steps that hit all patches in the same frame and are far
  * larger than the pulse. Take each step out and carry on at the old level.
  */
-export function removeJumps(patches: number[][]): number[][] {
+function removeJumps(patches: number[][]): number[][] {
   const logs = patches.map((patch) => patch.map((v) => Math.log(Math.max(v, 1))))
   const changes = logs[0].map((_, k) => (k ? median(logs.map((log) => log[k] - log[k - 1])) : 0))
   const limit = Math.max(JUMP, JUMP_OVER_USUAL * median(changes.map(Math.abs)))
