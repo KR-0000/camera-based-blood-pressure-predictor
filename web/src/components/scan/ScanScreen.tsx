@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { RECORD_SECONDS } from '../../capture/scan'
 import { primaryButton, secondaryButton } from '../button'
+import { Dots } from '../Dots'
 import { BackIcon } from '../Icons'
 import { Page } from '../Page'
 import { ColorGuide } from './ColorGuide'
@@ -79,6 +80,7 @@ export function ScanScreen({ kind }: { kind: ScanKind }) {
           }
         >
           {message}
+          {(state.step === 'starting' || state.step === 'analyzing') && <Dots />}
         </p>
 
         {/* the video must exist when Start is pressed, so it is never removed, only hidden */}
@@ -93,7 +95,13 @@ export function ScanScreen({ kind }: { kind: ScanKind }) {
         {on && (
           <>
             <p className="min-h-[27px] text-ink-2 tabular-nums">
-              {recording && (update.secondsLeft ? `${Math.ceil(update.secondsLeft)} seconds left` : 'Looking for a clearer pulse')}
+              {recording && update.secondsLeft > 0 && `${Math.ceil(update.secondsLeft)} seconds left`}
+              {recording && !update.secondsLeft && (
+                <>
+                  Looking for a clearer pulse
+                  <Dots />
+                </>
+              )}
             </p>
             {source === 'finger' && <ColorGuide />}
             {source === 'finger' && <PulseLine values={recording ? update.live : []} />}

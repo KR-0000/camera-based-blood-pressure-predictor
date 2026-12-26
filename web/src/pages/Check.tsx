@@ -44,12 +44,23 @@ function describe(samples: Sample[]) {
   ].join('\n')
 }
 
-/** Hand the average colors over time to the phone's share menu, or save them as a file. No pictures. */
-async function share(report: string, samples: Sample[]) {
-  const rows = samples.map(({ t, motion, regions }) =>
-    [t.toFixed(4), motion.toFixed(4), ...regions!.flatMap((c) => [c.r, c.g, c.b].map((v) => v.toFixed(3)))].join(','),
-  )
-  const file = new File([`${report}\n\n${rows.join('\n')}\n`], 'camera-check.txt', { type: 'text/plain' })
+interface Trial {
+  report: string
+  samples: Sample[]
+}
+
+// Kept while the tab is open, also when visiting other pages. Never stored on the phone.
+const trials: Trial[] = []
+
+/** Hand every trial's average colors to the phone's share menu, or save them as a file. No pictures. */
+async function share() {
+  const text = trials.map(({ report, samples }, i) => {
+    const rows = samples.map(({ t, motion, regions }) =>
+      [t.toFixed(4), motion.toFixed(4), ...regions!.flatMap((c) => [c.r, c.g, c.b].map((v) => v.toFixed(3)))].join(','),
+    )
+    return `=== trial ${i + 1}\n${report}\n---\n${rows.join('\n')}\n`
+  })
+  const file = new File(text, 'camera-check.txt', { type: 'text/plain' })
   if (navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file] }).catch(() => {})
   const link = document.createElement('a')
   link.href = URL.createObjectURL(file)
@@ -57,17 +68,22 @@ async function share(report: string, samples: Sample[]) {
   link.click()
 }
 
+const trackOf = (video: HTMLVideoElement) => (video.srcObject as MediaStream).getVideoTracks()[0]
+
+/** Everything the camera says about itself, without the ids that tell devices apart. */
 function describeCamera(video: HTMLVideoElement) {
-  const track = (video.srcObject as MediaStream).getVideoTracks()[0]
-  const settings = track.getSettings() as MediaTrackSettings & { torch?: boolean }
-  const abilities = track.getCapabilities?.() as { torch?: boolean } | undefined
-  return `${track.label}\n${settings.width}x${settings.height} at ${settings.frameRate}, light on: ${settings.torch}, has light: ${abilities?.torch}`
+  const track = trackOf(video)
+  const plain = (values: object | undefined) => JSON.stringify({ ...values, deviceId: undefined, groupId: undefined })
+  return `${track.label}\nsettings ${plain(track.getSettings())}\nabilities ${plain(track.getCapabilities?.())}`
 }
+
+/** Every second trial holds the brightness still, to learn whether the camera's own adjusting hides the pulse. */
+const holdsBrightness = (trial: number) => trial % 2 === 1
 
 export default function Check() {
   const video = useRef<HTMLVideoElement>(null)
   const camera = useRef<ReturnType<typeof createCamera>>(null)
-  const recorded = useRef<Sample[]>([])
+  const [count, setCount] = useState(trials.length)
   const [left, setLeft] = useState<number | null>(null)
   const [text, setText] = useState('')
   const [pulse, setPulse] = useState<ArrayLike<number>>([])
@@ -77,30 +93,46 @@ export default function Check() {
     camera.current?.stop()
     setText('')
     setPulse([])
+    setLeft(SECONDS)
     const samples: Sample[] = []
-    recorded.current = samples
+    const hold = holdsBrightness(trials.length)
+    let held = false
     let shown = 0
+    const setExposure = (exposureMode: string) =>
+      trackOf(video.current!).applyConstraints({ advanced: [{ exposureMode } as object] }).catch(() => {})
+
     camera.current = createCamera(
       'finger',
       (sample) => {
         samples.push(sample)
         const passed = sample.t - samples[0].t
+        if (hold && !held && passed >= SECONDS - ANALYZED - 3) {
+          held = true
+          void setExposure('manual')
+        }
         if (passed < SECONDS && sample.t - shown < 0.5) return
         shown = sample.t
         const recent = samples.filter((s) => s.t >= sample.t - ANALYZED)
         setLeft(Math.ceil(SECONDS - passed))
         setPulse(livePulse(recent, 'finger'))
         if (passed < SECONDS) return
-        const report = [describeCamera(video.current!), describe(recent), grid(video.current!)].join('\n')
-        setText(report)
-        void navigator.mediaDevices.enumerateDevices().then((devices) => {
-          const labels = devices.filter((d) => d.kind === 'videoinput').map((d) => d.label)
-          setText(`${report}\ncameras: ${labels.join(' | ')}`)
-        })
+        const report = [
+          `brightness ${hold ? 'held' : 'automatic'}`,
+          describe(recent),
+          describeCamera(video.current!),
+          grid(video.current!),
+        ].join('\n')
+        if (hold) void setExposure('continuous')
+        trials.push({ report, samples })
+        setCount(trials.length)
+        setText(report.split('\n').slice(0, 3).join('\n'))
         setLeft(null)
         camera.current!.stop()
       },
-      (error) => setText(`camera: ${error}`),
+      (error) => {
+        setLeft(null)
+        setText(`camera: ${error}`)
+      },
     )
     void camera.current.start(video.current!)
   }
@@ -108,22 +140,23 @@ export default function Check() {
   return (
     <Page className="items-center gap-3 py-3 text-center">
       <h1 className="text-[23px]">Camera check</h1>
-      <p>Press Start and slide a fingertip over the back cameras until the picture is all red. Keep still until it stops.</p>
+      <p>Cover the camera as in a normal scan and keep still until it stops. Do this 6 times, then share them all at once.</p>
       <video ref={video} muted playsInline className="h-[120px] w-[160px] bg-line object-cover" />
       {left === null ? (
         <button className={primaryButton} onClick={start}>
-          Start
+          {count ? `Start trial ${count + 1}` : 'Start'}
         </button>
       ) : (
         <p>{left} seconds left</p>
       )}
-      {text && recorded.current.length > 0 && (
-        <button className={secondaryButton} onClick={() => void share(text, recorded.current)}>
-          Send the numbers
+      {count > 0 && left === null && (
+        <button className={secondaryButton} onClick={() => void share()}>
+          Share {count === 1 ? '1 trial' : `all ${count} trials`}
         </button>
       )}
       <PulseLine values={pulse} />
-      <pre className="max-w-full text-left text-[10px] leading-[1.4] whitespace-pre-wrap">{text}</pre>
+      <pre className="max-w-full text-left text-[13px] leading-[1.4] whitespace-pre-wrap">{text}</pre>
+      <p className="text-[14px] text-ink-2">Keep this tab open until you have shared. Only average colors are kept, no pictures.</p>
     </Page>
   )
 }

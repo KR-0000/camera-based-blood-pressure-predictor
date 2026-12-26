@@ -31,6 +31,12 @@ export const PlayIcon = ({ className }: { className?: string }) => (
   </Icon>
 )
 
+export const PauseIcon = ({ className }: { className?: string }) => (
+  <Icon className={className}>
+    <path d="M8 5v14M16 5v14" strokeWidth="3.5" />
+  </Icon>
+)
+
 export const CloseIcon = () => (
   <Icon>
     <path d="M5 5l14 14M19 5L5 19" />

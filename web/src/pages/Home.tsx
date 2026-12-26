@@ -4,7 +4,7 @@ import { Avatar } from '../components/examples/Avatar'
 import { PEOPLE } from '../components/examples/people'
 import { BuiltBy } from '../components/Credits'
 import { FilmDialog } from '../components/FilmDialog'
-import { FaceIcon, FingerIcon, PlayIcon } from '../components/Icons'
+import { FaceIcon, FingerIcon } from '../components/Icons'
 import { Page } from '../components/Page'
 import { QrDialog } from '../components/QrDialog'
 import { usePhone } from '../useMediaQuery'
@@ -49,25 +49,19 @@ export default function Home() {
             >
               <span
                 aria-hidden="true"
-                className="flex -space-x-4 rounded-md phone:-space-x-6 [&>svg]:border-2 [&>svg]:border-main"
+                className="flex -space-x-4 phone:-space-x-6 squat:[&>svg:last-child]:hidden [&>svg]:border-2 [&>svg]:border-main"
               >
                 {PEOPLE.slice(0, 3).map((person) => (
                   <Avatar key={person.id} person={person} />
                 ))}
               </span>
               <span>
-                <b className="block text-[23px] leading-tight font-semibold phone:text-[18px]">See real predictions</b>
+                <b className="block text-[23px] leading-tight font-semibold phone:text-[18px]">Try it on real pulse recordings</b>
                 <small className="mt-0.5 block text-[16px] leading-[1.35] phone:text-[14px]">
-                  Real recordings, compared with the measured pressure. No camera needed.
+                  See the app's prediction next to the person's actual blood pressure. No camera needed.
                 </small>
               </span>
             </button>
-            <TryButton
-              icon={<PlayIcon className="size-[26px]" />}
-              title="Watch demo"
-              detail="From fingertip to prediction in 22 seconds"
-              onClick={() => setDialog('film')}
-            />
             <div className="grid grid-cols-2 gap-3 phone:grid-cols-1 phone:gap-2">
               <TryButton
                 icon={<FingerIcon className="size-[26px]" />}
@@ -91,9 +85,9 @@ export default function Home() {
           </div>
         </div>
         {/* the animation takes only the space the words and buttons leave */}
-        <div className="relative min-h-0 min-w-0 self-stretch phone:flex-1">
+        <div className="relative min-h-0 min-w-0 self-stretch phone:min-h-[56px] phone:flex-1">
           <div className="absolute inset-0">
-            <Loop />
+            <Loop onWalkthrough={() => setDialog('film')} />
           </div>
         </div>
       </div>

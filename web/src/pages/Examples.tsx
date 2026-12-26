@@ -20,10 +20,10 @@ export default function Examples() {
 
   return (
     <Page className="pt-[22px] pb-[18px] short:pt-3 short:pb-2 phone:pt-3 phone:pb-[76px]">
-      <h1>Real recordings, live predictions</h1>
+      <h1>Try it on real pulse recordings</h1>
       <p className="mt-1 text-ink-2 phone:text-[14.5px] phone:leading-[1.4]">
-        Pick a person, predict, and compare with the blood pressure that was measured. The recordings are real and
-        deidentified. The names and faces are fictional.
+        Pick a person and press “Predict blood pressure”. You will see the app's prediction next to their actual blood
+        pressure, taken by a hospital monitor. The recordings are real and deidentified. The names and faces are fictional.
       </p>
       <div className="mt-4 grid grid-cols-[200px_minmax(0,1fr)] items-start gap-5 phone:mt-2.5 phone:grid-cols-[minmax(0,1fr)] phone:gap-2.5">
         <ul aria-label="People" className="grid gap-1 phone:grid-cols-6 phone:gap-0.5">
