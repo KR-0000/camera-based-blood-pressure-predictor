@@ -103,7 +103,7 @@ export function ScanScreen({ kind }: { kind: ScanKind }) {
                 </>
               )}
             </p>
-            {source === 'finger' && <ColorGuide />}
+            {kind === 'finger' && <ColorGuide />}
             {source === 'finger' && <PulseLine values={recording ? update.live : []} />}
             {state.step === 'starting' && <SlowStart />}
             <button data-focus className={secondaryButton} onClick={cancel}>

@@ -1,8 +1,8 @@
-// What the live picture should look like, beside the two ways it usually goes wrong.
+// What the live picture should look like, beside a picture that is too dark.
 const LOOKS: [string, string][] = [
   ['Good: bright red all over', 'radial-gradient(circle at 45% 45%, #ee4a30, #d63420)'],
-  ['One side dark: slide a little', 'linear-gradient(90deg, #e03a24 25%, #1c0504 85%)'],
-  ['Too dark: move closer to the light', 'radial-gradient(circle, #4a0f0b, #1c0504)'],
+  ['Also fine: red that fades to one side', 'linear-gradient(90deg, #e03a24, #7a1c12)'],
+  ['Too dark: tip on the light', 'radial-gradient(circle, #4a0f0b, #1c0504)'],
 ]
 
 export function ColorGuide() {

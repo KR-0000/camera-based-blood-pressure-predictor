@@ -70,3 +70,6 @@ web/trial.html
 
 # Color averages from camera tests
 data/camera-trials/
+
+# Trials shared from the camera check page
+camera-check*.txt

@@ -2,6 +2,7 @@
 // Frames and colors stay in this browser tab; nothing here sends anything anywhere.
 import type { Sample, Source } from '../signal/pulse'
 import { faceFrames, loadFaceReader, type ReadFace } from './faceReader'
+import { holdExposure } from './exposure'
 import { fingerFrames } from './fingerReader'
 
 export type CameraError = 'denied' | 'no-camera' | 'in-use' | 'failed'
@@ -145,9 +146,11 @@ export function createCamera(
       const [readFrame] = await Promise.all([browser.loadReader(), video.play()])
       if (cancelled()) return
 
+      const exposure = source === 'finger' ? holdExposure(track) : undefined
       const stopFrames = watchFrames(video, (ms) => {
         try {
-          onSample(readFrame(video, ms / 1000))
+          const sample = readFrame(video, ms / 1000)
+          onSample(exposure ? { ...sample, exposure: exposure(sample) } : sample)
         } catch (error) {
           fail(error)
         }

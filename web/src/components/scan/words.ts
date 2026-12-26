@@ -19,8 +19,9 @@ const HINTS: Record<Hint, string> = {
   'off-center': 'Move into the circle',
   'too-far': 'Come closer',
   'too-close': 'Move back a little',
-  'no-finger': 'Slide your finger until the circle is bright red',
-  'finger-dark': 'Too dark. Move your finger closer to the light',
+  'no-finger': 'Cover the main camera, with your fingertip on the light',
+  'finger-dark': 'Too dark. Rest your fingertip on the light',
+  adjusting: 'Good. Adjusting to your finger',
   'too-dark': 'Too dark',
   'too-bright': 'Press more gently',
   movement: 'Hold still',
@@ -44,6 +45,8 @@ export function liveMessage(kind: ScanKind, { hint, phase, secondsLeft }: ScanUp
       return hasRecorded ? fix('Move back into the circle') : calm('Move into the circle')
     if (hint === 'too-bright') return fix('Too bright. Turn away from the light')
   }
+  if (hint === 'adjusting') return calm(HINTS.adjusting)
+  if (!hint && phase === 'positioning') return calm('Good. Hold still, starting soon')
   if (!hint) return calm(phase === 'recording' && !secondsLeft ? 'Keep holding still' : 'Hold still')
   if (hint === 'no-finger' && !hasRecorded)
     return calm(kind === 'webcam' ? 'Cover the webcam with your fingertip' : HINTS['no-finger'])
@@ -79,7 +82,7 @@ export function rejection(kind: ScanKind, reason: Problem): Words {
     'too-dark': {
       title: 'It was too dark',
       advice: pick(
-        'Keep your fingertip next to the light.',
+        'Rest your fingertip on the light, with your finger over the camera.',
         'Shine a bright light on the back of your finger.',
         'Turn on a lamp in front of you and try again.',
       ),

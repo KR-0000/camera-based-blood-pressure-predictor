@@ -80,6 +80,33 @@ describe('a finger lit from one side', () => {
   })
 })
 
+describe('a phone that corrects its brightness in steps', () => {
+  /** Brightness creeps up and is knocked back by 1.2% whenever it is 0.6% off, as measured on a Pixel 9. */
+  const stepping = (samples: Sample[]) => {
+    let correction = 0
+    return samples.map((s) => {
+      const drift = 0.008 * s.t
+      if (Math.abs(drift + correction) > 0.006) correction -= 0.012
+      const factor = Math.exp(drift + correction)
+      return { ...s, regions: s.regions!.map(({ r, g, b }) => ({ r: r * factor, g: g * factor, b })) }
+    })
+  }
+  const seeds = Array.from({ length: 40 }, (_, i) => i + 1)
+
+  it('still shows the pulse', () => {
+    const right = seeds.filter((seed) => {
+      const result = extractPulse(stepping(fingerScene({ amplitude: 0.003, bpm: 60 + seed, seed })), 'finger')
+      return result.ok && Math.abs(result.pulse.bpm - 60 - seed) <= 3
+    })
+    expect(right.length).toBeGreaterThanOrEqual(36)
+  })
+
+  it('does not have its steps mistaken for a pulse', () => {
+    const accepted = seeds.filter((seed) => extractPulse(stepping(fingerScene({ amplitude: 0, noise: 0.3, seed })), 'finger').ok)
+    expect(accepted.length).toBeLessThanOrEqual(2)
+  })
+})
+
 describe('finger rejections', () => {
   it('names a missing finger', () => {
     const lift = (from: number, to: number) =>

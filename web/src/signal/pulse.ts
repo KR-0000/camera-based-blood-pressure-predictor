@@ -20,6 +20,7 @@ export interface Sample {
   // Face: speed of its center, in face widths per second. Finger: brightness change per second.
   motion: number
   finger?: { covered: boolean } // finger only: is it on the lens?
+  exposure?: 'automatic' | 'settling' | 'held' // finger only: is the camera's brightness being held still?
 }
 
 export type Problem =
@@ -58,6 +59,9 @@ export const MOTION: Record<Source, { maxSpeed: number; maxMoving: number }> = {
   finger: { maxSpeed: 1.5, maxMoving: 0.03 },
 }
 const TREND_HALF = Math.round(0.75 * FPS) // finger pulses are measured against a 1.5 s average
+const JUMP = 0.005 // a change this large from one frame to the next, everywhere at once, is not a pulse
+const JUMP_OVER_USUAL = 3.5 // it must also be this many times the usual change,
+const JUMP_FRAMES = 4 // and the level must stay changed for this many frames; noise does not
 const MIN_HZ = 0.7 // 42 BPM
 const MAX_HZ = 3.5 // 210 BPM
 const MIN_SNR_DB = 0 // the pulse must hold at least as much power as everything else together
@@ -155,6 +159,29 @@ function dips(values: Float64Array): Float64Array {
   })
 }
 
+/**
+ * A phone corrects its brightness in sudden steps that hit all patches in the same frame and are far
+ * larger than the pulse. Take each step out and carry on at the old level.
+ */
+export function removeJumps(patches: number[][]): number[][] {
+  const logs = patches.map((patch) => patch.map((v) => Math.log(Math.max(v, 1))))
+  const changes = logs[0].map((_, k) => (k ? median(logs.map((log) => log[k] - log[k - 1])) : 0))
+  const limit = Math.max(JUMP, JUMP_OVER_USUAL * median(changes.map(Math.abs)))
+  const level = logs[0].map((_, k) => median(logs.map((log) => log[k])))
+  const jumps = changes.map((change, k) => {
+    if (Math.abs(change) <= limit) return false
+    const lasting = median(level.slice(k, k + JUMP_FRAMES)) - median(level.slice(Math.max(0, k - JUMP_FRAMES), k))
+    return lasting / change > 0.5
+  })
+  return logs.map((log) => {
+    let removed = 0
+    return log.map((v, k) => {
+      if (jumps[k]) removed += v - log[k - 1]
+      return Math.exp(v - removed)
+    })
+  })
+}
+
 /** Does the frame have something to read: a face, or a finger on the lens? */
 export const isVisible = (s: Sample) => s.regions !== null && s.finger?.covered !== false
 const visible = (samples: Sample[]) => samples.filter(isVisible)
@@ -191,7 +218,8 @@ function regionPulses(samples: Sample[], source: Source): Float64Array[] {
 
   const candidates = usablePatches(seen).map(({ c, levels, patches }) => {
     const typical = mean(patches.map((i) => levels[i]))
-    const regions = patches.map((i) => dips(color(i, c)).map((v) => (v * levels[i]) / typical))
+    const even = removeJumps(patches.map((i) => seen.map((s) => s.regions![i][c])))
+    const regions = patches.map((i, k) => dips(resample(times, even[k])).map((v) => (v * levels[i]) / typical))
     return { regions, snrDb: analyzeSpectrum(average(regions)).snrDb }
   })
   return candidates.sort((a, b) => b.snrDb - a.snrDb)[0]?.regions ?? []

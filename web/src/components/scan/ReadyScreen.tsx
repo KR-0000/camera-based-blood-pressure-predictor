@@ -5,9 +5,9 @@ import type { ScanKind } from './words'
 
 const STEPS: Record<ScanKind, string[]> = {
   finger: [
-    'Slide a fingertip over the back cameras until the circle on screen is all red.',
-    'Keep it next to the light. You do not have to cover the light.',
-    'Press gently and hold still for 15 seconds.',
+    'Lay a finger over the main back camera.',
+    'Rest its tip on the edge of the light, so that the light shines through.',
+    'When the circle is red, hold still for 15 seconds.',
   ],
   webcam: [
     'Cover the webcam with your fingertip.',

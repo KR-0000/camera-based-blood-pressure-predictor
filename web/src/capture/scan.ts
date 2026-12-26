@@ -14,7 +14,7 @@ const LOOK_INTERVAL = 1 // s between looks for a clear pulse, once there are 15 
 // becomes clear must at least show the same heart rate again and again.
 const MIN_AGREEING_LOOKS = 4
 const LOOK_TOLERANCE = 4 // BPM
-const STEADY_SECONDS = 2.5 // in position this long before recording starts, so brightness can settle
+const STEADY_SECONDS = 3 // in position this long before recording starts, so brightness can settle
 const HINT_DELAY = 0.3 // s; ignore shorter lapses so that messages do not flicker
 const LIVE_INTERVAL = 0.1 // s between updates of the drawn signal
 export const MIN_MODEL_FPS = 18 // slower cameras lose the pulse shape: the model does no better than guessing
@@ -24,7 +24,7 @@ const MIN_MODEL_SNR_DB = 10 // provisional: with 10 dB of added noise the model 
 export const OUTLINE = { radius: 0.42, maxOffset: 0.15, minWidth: 0.28, maxWidth: 0.65 }
 
 /** Must be fixed before recording can start or go on. */
-export type PositionHint = 'no-face' | 'off-center' | 'too-far' | 'too-close' | 'no-finger' | 'finger-dark'
+export type PositionHint = 'no-face' | 'off-center' | 'too-far' | 'too-close' | 'no-finger' | 'finger-dark' | 'adjusting'
 /** Worth fixing, but recording goes on. */
 export type QualityHint = 'too-dark' | 'too-bright' | 'movement'
 export type Hint = PositionHint | QualityHint
@@ -42,7 +42,8 @@ export type ScanResult =
   | { ok: true; pulse: Pulse; fps: number; pressure: ReturnType<typeof summarize> | null }
   | { ok: false; reason: Problem }
 
-export function positionHint({ regions, face, finger }: Sample): PositionHint | null {
+export function positionHint({ regions, face, finger, exposure }: Sample): PositionHint | null {
+  if (exposure === 'settling') return 'adjusting' // the picture may be dark or white for a moment
   // In the dark a covered lens and an unlit room look the same, so ask for light before recording.
   if (finger && regions && lightProblem({ t: 0, motion: 0, regions, finger }) === 'too-dark') return 'finger-dark'
   if (finger) return finger.covered ? null : 'no-finger'
@@ -88,12 +89,13 @@ export async function analyze({ samples, result }: Look): Promise<ScanResult> {
 }
 
 interface Handlers {
+  onSample?: (sample: Sample) => void // every one, to log a trial
   onUpdate: (update: ScanUpdate) => void
   onRecorded: (look: Look) => void // the camera is already off; analyze() comes next
   onError: (error: CameraError) => void
 }
 
-export function createScan(source: Source, { onUpdate, onRecorded, onError }: Handlers) {
+export function createScan(source: Source, { onSample: log, onUpdate, onRecorded, onError }: Handlers) {
   let recent: Sample[] = [] // while positioning: only for drawing
   let recording: Sample[] = []
   let steadySince: number | null = null // in position without a break since then
@@ -111,6 +113,7 @@ export function createScan(source: Source, { onUpdate, onRecorded, onError }: Ha
   }
 
   function onSample(sample: Sample) {
+    log?.(sample)
     const { t } = sample
     const position = positionHint(sample)
     const moving = sample.motion > MOTION[source].maxSpeed

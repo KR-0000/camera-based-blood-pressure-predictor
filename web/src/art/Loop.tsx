@@ -68,7 +68,7 @@ export function Loop({ onWalkthrough }: { onWalkthrough: () => void }) {
           onClick={onWalkthrough}
         >
           <PlayIcon className="size-[18px]" />
-          Watch the walkthrough
+          Watch the full walkthrough
         </button>
         {shown && !still && (
           <button
