@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import type { ScanResult } from '../../capture/scan'
-import { usePhone } from '../../useMediaQuery'
 import { primaryButton, secondaryButton } from '../button'
 import { QrDialog } from '../QrDialog'
 import { Notice } from './Notice'
@@ -43,45 +42,22 @@ function ShowQrCode({ className }: { className: string }) {
   )
 }
 
-const SeeExamples = () => (
-  <a className={primaryButton} href="#/examples">
-    Try real recordings
-  </a>
-)
-
 /** Why there is a heart rate but no blood pressure, and what to do about it. */
-function HeartRateOnly({ kind, onAgain }: { kind: ScanKind; onAgain: () => void }) {
-  const phone = usePhone()
-
-  // The webcam screen is for computers, however narrow the window.
-  if (!phone || kind === 'webcam')
-    return (
-      <>
-        <p className="max-w-[44ch]">
-          {kind === 'face'
-            ? 'Your webcam picked up your heart rate. Blood pressure needs a clearer signal than most webcams give.'
-            : 'A webcam can read your heart rate, but not clearly enough for blood pressure.'}
-        </p>
-        <div className="flex flex-wrap justify-center gap-3">
-          <SeeExamples />
-          <Again onAgain={onAgain} className={secondaryButton} />
-        </div>
-      </>
-    )
-
-  return (
-    <>
-      <p className="max-w-[44ch]">
-        We could read your heart rate. Blood pressure needs a much clearer signal than a phone camera usually gets. See
-        it work on real pulse recordings instead.
-      </p>
-      <div className="flex flex-wrap justify-center gap-3">
-        <SeeExamples />
-        <Again onAgain={onAgain} className={secondaryButton} />
-      </div>
-    </>
-  )
-}
+const HeartRateOnly = ({ kind, onAgain }: { kind: ScanKind; onAgain: () => void }) => (
+  <>
+    <p className="max-w-[44ch]">
+      {kind === 'webcam'
+        ? 'A webcam can read your heart rate, but not clearly enough for blood pressure.'
+        : 'The signal was clear enough for your heart rate, but not for a blood pressure. This is common with cameras. You can try again, or see blood pressure predicted from real recordings.'}
+    </p>
+    <div className="flex flex-wrap justify-center gap-3">
+      <a className={primaryButton} href="#/examples">
+        Try real recordings
+      </a>
+      <Again onAgain={onAgain} className={secondaryButton} />
+    </div>
+  </>
+)
 
 export function Results({ kind, result, onAgain }: Props) {
   if (!result.ok) {

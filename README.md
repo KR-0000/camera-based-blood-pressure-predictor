@@ -2,7 +2,7 @@
 
 **[Try it live](https://camera-based-blood-pressure-predictor.onrender.com/)**
 
-A website that predicts blood pressure from the shape of a pulse with two small neural networks. Try it on real pulse recordings, or read your own heart rate from a fingertip or face through a camera. Most cameras are not clear enough for a blood pressure. Everything runs in the browser, and the video never leaves your device.
+A website that reads your pulse from a fingertip or face through a camera, then predicts your blood pressure with two small neural networks. If the signal is not clear enough for that, which is common, it shows your heart rate only. Real pulse recordings are included to try without a camera. Everything runs in the browser, and the video never leaves your device.
 
 ![The home page](docs/home.png)
 

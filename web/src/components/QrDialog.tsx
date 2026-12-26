@@ -28,8 +28,8 @@ export function QrDialog({ onClose, offerWebcam = false }: { onClose: () => void
         <path d={squares} fill="#000" />
       </svg>
       <p className="phone:px-4 phone:pb-4">
-        Use your phone to read your heart rate from your finger. The QR code directs you to this
-        website.
+        Scan this code to open the finger scan on your phone. It reads your heart rate and, if the signal is clear
+        enough, predicts your blood pressure.
       </p>
       {offerWebcam && (
         <>

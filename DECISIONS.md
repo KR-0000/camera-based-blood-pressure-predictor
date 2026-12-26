@@ -28,7 +28,8 @@ Finger-sensor windows were altered to look like camera signals ([camera_stress.p
 
 Frame rate barely matters; noise does. So the website shows a blood pressure only when the pulse is clearer than 10 dB and the camera keeps up at least 18 frames a second. Otherwise it shows heart rate only, or asks for another try.
 
-- **The finger scan reads heart rate only.** On a Pixel 9 a fingertip pulse changed the picture by about 0.1%. We gave 207 validation recordings that much camera noise: accepted heart rates were right over 90% of the time, but blood pressure was no better than guessing, even after averaging all the beats. A blood pressure is shown only if a phone gives a far clearer signal.
+- **Try for blood pressure, fall back to heart rate.** On a Pixel 9 a fingertip pulse changed the picture by only about 0.1%. We gave 207 validation recordings that much camera noise: accepted heart rates were right over 90% of the time, but blood pressure was no better than guessing. So expect a heart rate from most finger scans.
+- **The 10 dB limit.** We put 1,504 validation recordings with light camera noise through the website's own code. For the 704 above 10 dB the average error was 14.7 / 7.8, against 16.4 / 8.5 for guessing: better, but only a little. A stricter limit did not clearly help.
 - **Hold the brightness.** A phone corrects its brightness in steps of about 1%, while a fingertip pulse measured on a Pixel 9 was about 0.2%. The finger scan therefore sets the exposure and sensitivity itself where the browser allows it, and removes any steps that remain.
 - **15 seconds.** Heart rate is steadier over a longer recording. The networks still read 5 seconds at a time, and the website shows the median and the range.
 - **In the browser.** No server is needed, so hosting is free and video stays on the device.

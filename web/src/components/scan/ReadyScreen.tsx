@@ -31,8 +31,11 @@ export function ReadyScreen({ kind, onStart }: { kind: ScanKind; onStart: () => 
     <>
       <h1 className="text-[28px] phone:text-[23px]">Try it with your {kind === 'face' ? 'face' : 'finger'}</h1>
       {kind === 'finger' && <FingerOnCamera />}
-      {kind === 'webcam' && <p className="text-[15px] text-ink-2">A webcam can show your heart rate only.</p>}
-      {kind === 'finger' && <p className="text-[15px] text-ink-2">This reads your heart rate.</p>}
+      <p className="max-w-[44ch] text-[15px] text-ink-2">
+        {kind === 'webcam'
+          ? 'A webcam can show your heart rate only.'
+          : 'You get your heart rate and, if the signal is clear enough, a predicted blood pressure.'}
+      </p>
       <ul className="grid gap-1.5">
         {steps.map((step) => (
           <li key={step}>{step}</li>

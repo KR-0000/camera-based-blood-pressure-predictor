@@ -20,7 +20,7 @@ const STEADY_SECONDS = 3 // in position this long before recording starts, so br
 const HINT_DELAY = 0.3 // s; ignore shorter lapses so that messages do not flicker
 const LIVE_INTERVAL = 0.1 // s between updates of the drawn signal
 export const MIN_MODEL_FPS = 18 // slower cameras lose the pulse shape: the model does no better than guessing
-const MIN_MODEL_SNR_DB = 10 // provisional: with 10 dB of added noise the model did no better than guessing
+const MIN_MODEL_SNR_DB = 10 // above this the model beats guessing, though only a little: see DECISIONS.md
 
 /** The face outline on screen, as shares of the frame height, so it is a circle on any camera. */
 export const OUTLINE = { radius: 0.42, maxOffset: 0.15, minWidth: 0.28, maxWidth: 0.65 }
@@ -98,13 +98,12 @@ export async function analyze({ samples, result }: Look): Promise<ScanResult> {
 }
 
 interface Handlers {
-  onSample?: (sample: Sample) => void // every one, to log a trial
   onUpdate: (update: ScanUpdate) => void
   onRecorded: (look: Look) => void // the camera is already off; analyze() comes next
   onError: (error: CameraError) => void
 }
 
-export function createScan(source: Source, { onSample: log, onUpdate, onRecorded, onError }: Handlers) {
+export function createScan(source: Source, { onUpdate, onRecorded, onError }: Handlers) {
   let recent: Sample[] = [] // while positioning: only for drawing
   let recording: Sample[] = []
   let steadySince: number | null = null // in position without a break since then
@@ -122,7 +121,6 @@ export function createScan(source: Source, { onSample: log, onUpdate, onRecorded
   }
 
   function onSample(sample: Sample) {
-    log?.(sample)
     const { t } = sample
     const position = positionHint(sample)
     const moving = sample.motion > MOTION[source].maxSpeed
