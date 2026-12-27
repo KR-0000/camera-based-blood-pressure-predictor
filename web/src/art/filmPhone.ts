@@ -11,8 +11,8 @@ export function appScreen(t: number) {
     `<g transform="translate(90 ${y}) scale(${n(scale)})"><rect x="-68" y="-22" width="136" height="44" rx="10" fill="${fill}"/>${text(0, 5, label, 14, ink)}</g>`;
   const home = text(90, 66, 'Blood Pressure', 17) + text(90, 88, 'Predictor', 17)
     + trace(wave(38, 142, 130, 24, 0, { beat: 46 }), 3)
-    + button(204, 'With your finger', chosen ? '#20518b' : '#2a65a8', '#fff', 1 - .07 * down)
-    + button(258, 'With your face', '#e3edf6', '#15396b')
+    + button(204, 'With your finger', chosen ? '#4d2e54' : '#613c69', '#fff', 1 - .07 * down)
+    + button(258, 'With your face', '#e9e2ec', '#4d2e54')
     + `<circle cx="90" cy="204" r="${n(8 + 56 * out(Math.min(1, Math.max(0, (t - 5.35) / .45))))}" fill="#fff" opacity="${n(.35 * bump(t, 5.35, 5.8))}"/>`;
 
   /* a fingertip comes in from below, taps once and leaves */
@@ -26,5 +26,5 @@ export function appScreen(t: number) {
   const x = mix(0, 180, swap), id = uniqueId();
   return `${shell('')}<clipPath id="${id}"><rect x="7" y="7" width="166" height="356" rx="24"/></clipPath><g clip-path="url(#${id})">
 <g transform="translate(${n(-x)} 0)">${home}</g>${swap > 0 ? `<g transform="translate(${n(180 - x)} 0)">${scanScreen({ t })}</g>` : ''}</g>
-<rect x="64" y="13" width="52" height="13" rx="6.5" fill="#2d3f63"/>${t > 4.4 ? `<g opacity="${n(1 - ease(t, 5.75, 6))}">${hand}</g>` : ''}`;
+<rect x="64" y="13" width="52" height="13" rx="6.5" fill="#3d2d45"/>${t > 4.4 ? `<g opacity="${n(1 - ease(t, 5.75, 6))}">${hand}</g>` : ''}`;
 }

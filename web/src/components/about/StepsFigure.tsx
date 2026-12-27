@@ -23,11 +23,11 @@ const STEPS = [
 export function StepsFigure() {
   return (
     <>
-      <ol className="mt-4">
+      <ol>
         {STEPS.map(({ title, about, values, tone }, i) => (
           <li
             key={title}
-            className="grid grid-cols-[230px_minmax(0,1fr)] items-center gap-5 border-t border-line py-3 phone:grid-cols-1 phone:gap-1"
+            className="grid grid-cols-[230px_minmax(0,1fr)] items-center gap-5 border-t border-rule py-3 first:border-0 first:pt-0 phone:grid-cols-1 phone:gap-1"
           >
             <div>
               <h4 className="text-[17px] font-semibold text-ink phone:text-[16px]">

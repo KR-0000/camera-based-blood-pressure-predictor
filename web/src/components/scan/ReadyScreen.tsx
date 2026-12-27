@@ -1,3 +1,4 @@
+import { FaceInCircle } from '../../art/FaceInCircle'
 import { FingerOnCamera } from '../../art/FingerOnCamera'
 import { usePhone } from '../../useMediaQuery'
 import { primaryButton } from '../button'
@@ -28,23 +29,29 @@ export function ReadyScreen({ kind, onStart }: { kind: ScanKind; onStart: () => 
   const steps = kind === 'face' ? [...STEPS.face, faceLight(phone)] : STEPS[kind]
 
   return (
-    <>
-      <h1 className="text-[28px] phone:text-[23px]">Try it with your {kind === 'face' ? 'face' : 'finger'}</h1>
+    <div className="flex items-center justify-center gap-16 text-left compact:gap-10 phone:flex-col phone:gap-2.5 phone:text-center">
       {kind === 'finger' && <FingerOnCamera />}
-      <p className="max-w-[44ch] text-[15px] text-ink-2">
-        {kind === 'webcam'
-          ? 'A webcam can show your heart rate only.'
-          : 'You get your heart rate and, if the signal is clear enough, a predicted blood pressure.'}
-      </p>
-      <ul className="grid gap-1.5">
-        {steps.map((step) => (
-          <li key={step}>{step}</li>
-        ))}
-      </ul>
-      <button data-focus className={`${primaryButton} min-w-[220px]`} onClick={onStart}>
-        Start
-      </button>
-      <p className="text-[15px] text-ink-2">Your video stays on this device and is never saved.</p>
-    </>
+      {kind === 'face' && <FaceInCircle />}
+      <div className="flex max-w-[500px] flex-col items-start gap-4 phone:items-center phone:gap-2.5">
+        <h1 className="text-[38px] phone:text-[23px]">Try it with your {kind === 'face' ? 'face' : 'finger'}</h1>
+        <p className="max-w-[44ch] text-ink-2 phone:text-[15px]">
+          {kind === 'webcam'
+            ? 'A webcam can show your heart rate only.'
+            : 'You get your heart rate and, if the signal is clear enough, a predicted blood pressure.'}
+        </p>
+        <ol className="grid gap-2.5 text-[19px] leading-[1.4] phone:gap-1.5 phone:text-left phone:text-[16px]">
+          {steps.map((step, i) => (
+            <li key={step} className="grid grid-cols-[1.4em_1fr]">
+              <b className="font-semibold text-main">{i + 1}</b>
+              {step}
+            </li>
+          ))}
+        </ol>
+        <button data-focus className={`${primaryButton} mt-1 min-w-[220px]`} onClick={onStart}>
+          Start
+        </button>
+        <p className="text-[15px] text-ink-2">Your video stays on this device and is never saved.</p>
+      </div>
+    </div>
   )
 }

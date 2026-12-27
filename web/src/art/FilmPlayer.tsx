@@ -11,12 +11,41 @@ const LABEL =
 const control = 'min-h-10 min-w-10 rounded-lg px-2 text-[15px] text-ink-2 hover:bg-second'
 const clock = (seconds: number) => `0:${String(Math.floor(seconds)).padStart(2, '0')}`
 
+/** Shown for a moment after a click: play or pause, with one heartbeat running through it. */
+function PlayMark({ playing }: { playing: boolean }) {
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 grid place-items-center">
+      <svg viewBox="0 0 400 120" className="mark-line col-start-1 row-start-1 w-[46%] overflow-visible">
+        <path
+          d="M0 60H92C104 60 108 44 118 44S132 60 142 60H156L176 6L204 114L224 46L236 60H268C282 60 288 40 302 40S320 60 332 60H400"
+          pathLength="100"
+          fill="none"
+          stroke="var(--color-pulse)"
+          strokeWidth="7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <span className="mark col-start-1 row-start-1 grid size-[88px] place-items-center rounded-[24px] border-4 border-white bg-main text-white shadow-[0_6px_20px_rgb(0_0_0/0.18)] phone:size-16 phone:rounded-[18px]">
+        <svg viewBox="0 0 24 24" className="size-11 phone:size-8">
+          {playing ? (
+            <path d="M8 5.500v13l10.500-6.500z" fill="currentColor" stroke="currentColor" strokeWidth="1.500" strokeLinejoin="round" />
+          ) : (
+            <path d="M8.500 6v12M15.500 6v12" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
+          )}
+        </svg>
+      </span>
+    </div>
+  )
+}
+
 export function FilmPlayer({ onTryFinger, onExamples }: { onTryFinger: () => void; onExamples: () => void }) {
   const still = useReducedMotion()
   const recording = useRecording()
   const [time, setTime] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [started, setStarted] = useState(false)
+  const [mark, setMark] = useState<{ id: number; playing: boolean } | null>(null)
   const player = useRef<HTMLDivElement>(null)
 
   const playFrom = (from: number) => {
@@ -24,7 +53,17 @@ export function FilmPlayer({ onTryFinger, onExamples }: { onTryFinger: () => voi
     setStarted(true)
     setPlaying(true)
   }
-  const toggle = () => (playing ? setPlaying(false) : playFrom(time))
+  const toggle = () => {
+    setMark((last) => ({ id: (last?.id ?? 0) + 1, playing: !playing }))
+    if (playing) setPlaying(false)
+    else playFrom(time)
+  }
+  // by a timer, not the end of the animation, which people who asked for less motion never get
+  useEffect(() => {
+    if (!mark) return
+    const timer = setTimeout(() => setMark(null), 900)
+    return () => clearTimeout(timer)
+  }, [mark])
   useEffect(() => {
     if (!still) playFrom(0)
   }, [])
@@ -38,15 +77,18 @@ export function FilmPlayer({ onTryFinger, onExamples }: { onTryFinger: () => voi
   const icon = playing ? <path d="M8 5v14M16 5v14" strokeWidth="3" /> : <path d="M7 4v16l13-8z" fill="currentColor" />
   return (
     <div ref={player} className="bg-white">
-      <div className="relative overflow-hidden rounded-t-[10px] bg-[#e7eff6]">
+      <div className="relative overflow-hidden rounded-t-[10px] bg-second">
         <svg
-          className="block aspect-video w-full cursor-pointer font-sans"
+          className="pointer-events-none block aspect-video w-full font-sans"
           viewBox={BOX}
           role="img"
           aria-label={LABEL}
-          onClick={toggle}
           dangerouslySetInnerHTML={{ __html: filmFrame(started ? time : POSTER_TIME, recording) }}
         />
+        {/* Over the picture, not on it: the picture is redrawn every frame, which would lose half the clicks.
+            The Pause button below does the same for a keyboard. */}
+        <div className="absolute inset-0 cursor-pointer" onClick={toggle} />
+        {mark && <PlayMark key={mark.id} playing={mark.playing} />}
         {!started && (
           <button
             type="button"

@@ -28,7 +28,7 @@ export function Dialog({ label, className = '', onClose, children }: Props) {
       // A drag that merely ends outside must not close it, so both ends of the click are checked.
       onPointerDown={(e) => (pressedOutside.current = e.target === dialog.current)}
       onClick={(e) => e.target === dialog.current && pressedOutside.current && close()}
-      className={`m-auto max-h-[calc(100dvh-24px)] max-w-[calc(100vw-24px)] rounded-xl bg-white text-ink shadow-[0_12px_40px_rgba(14,35,72,0.18)] backdrop:bg-ink/45 ${className}`}
+      className={`m-auto max-h-[calc(100dvh-24px)] max-w-[calc(100vw-24px)] rounded-xl bg-paper text-ink shadow-[0_12px_40px_rgb(51_38_58/0.22)] backdrop:bg-ink/45 ${className}`}
     >
       {/* padding sits inside, so that a click on it is not a click outside */}
       <div className="px-6 pt-[52px] pb-6 phone:px-2 phone:pb-2">

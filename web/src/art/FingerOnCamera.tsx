@@ -25,7 +25,7 @@ export function FingerOnCamera() {
   return (
     <svg
       ref={drawing}
-      className="aspect-square h-auto max-h-[22vh] w-[min(200px,50%)]"
+      className="size-[min(340px,44vh)] flex-none phone:size-[min(180px,20vh)] squat:size-[min(120px,14vh)]"
       viewBox={`${-r} ${-r} ${2 * r} ${2 * r}`}
       role="img"
       aria-label="A fingertip slides over the camera and light on the back of a phone"

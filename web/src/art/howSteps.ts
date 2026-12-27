@@ -13,11 +13,11 @@ export interface Step {
 const RATE = 125; // samples a second in the recording
 
 const text = (x: number, y: number, s: string, size = 16, { weight = 400, muted = false, anchor = 'middle' } = {}) =>
-  `<text x="${n(x)}" y="${n(y)}" text-anchor="${anchor}" font-size="${size}" font-weight="${weight}" fill="${muted ? '#46587a' : '#0e2348'}">${s}</text>`;
-const pulseLine = (d: string) => line(d, '#d9705f', 2.4);
-const thinLine = (d: string) => line(d, '#46587a', 1.6, 'opacity="0.7"');
-const wire = (d: string, extra = '') => line(d, '#b7cbe0', 2.5, extra);
-const box = (x: number, y: number, w: number, h: number, stroke = '#d8e2ec', fill = '#fff') =>
+  `<text x="${n(x)}" y="${n(y)}" text-anchor="${anchor}" font-size="${size}" font-weight="${weight}" fill="${muted ? '#5a4c61' : '#33263a'}">${s}</text>`;
+const pulseLine = (d: string) => line(d, '#c4553f', 2.4);
+const thinLine = (d: string) => line(d, '#5a4c61', 1.6, 'opacity="0.7"');
+const wire = (d: string, extra = '') => line(d, '#cfc3d4', 2.5, extra);
+const box = (x: number, y: number, w: number, h: number, stroke = '#dcd5e0', fill = '#fff') =>
   `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" rx="10" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>`;
 const ease = (u: number) => { const k = clamp(u); return k * k * (3 - 2 * k); };
 
@@ -32,7 +32,7 @@ function travelling(at: (k: number) => Point, head: number) {
     const [x, y] = at(k);
     d += `${d ? 'L' : 'M'}${n(x)} ${n(y - 16 * beat)}`;
   }
-  return d && line(d, '#d9705f', 3);
+  return d && line(d, '#c4553f', 3);
 }
 
 /* the point at k along a cubic curve */
@@ -97,8 +97,8 @@ export const STEPS: Step[] = [
       const shown = Math.floor(u * (marks.length + 1));
       let out = pulseLine(linePath(r.pulse, 14, 20, width, height));
       marks.slice(0, shown).forEach((i, k) => {
-        out += line(`M${n(at(i))} 12V${n(28 + height)}`, '#2a65a8', 1.6)
-          + (k ? line(`M${n(at(marks[k - 1]))} ${n(38 + height)}H${n(at(i))}`, '#2a65a8', 1.6) : '');
+        out += line(`M${n(at(i))} 12V${n(28 + height)}`, '#613c69', 1.6)
+          + (k ? line(`M${n(at(marks[k - 1]))} ${n(38 + height)}H${n(at(i))}`, '#613c69', 1.6) : '');
       });
       if (shown > 1) out += text(w / 2, height + 60, `Repeats every ${gap.toFixed(2)} seconds`);
       if (u > .75) out += text(w / 2, height + 114, `${Math.round(60 / gap)} beats per minute`, 26, { weight: 600 });
@@ -126,7 +126,7 @@ export const STEPS: Step[] = [
         const y = mid + (i ? 10 : -10 - boxH);
         const branch: Point[] = [[fork, mid], [(fork + boxX) / 2, mid], [(fork + boxX) / 2, y + boxH / 2], [boxX - 4, y + boxH / 2]];
         out += wire(curvePath(branch)) + box(boxX, y, boxW, boxH)
-          + `<g opacity="${n(lit)}">${box(boxX, y, boxW, boxH, '#2a65a8', '#e3edf6')}</g>`
+          + `<g opacity="${n(lit)}">${box(boxX, y, boxW, boxH, '#613c69', '#e9e2ec')}</g>`
           + text(boxX + boxW / 2, y + boxH / 2 - 2, name, 18, { weight: 600 })
           + text(boxX + boxW / 2, y + boxH / 2 + 20, 'network', 14, { muted: true })
           + (u > .42 ? travelling(curve(branch), ((u - .42) / .36) * 1.4) : '');
@@ -146,7 +146,7 @@ export const STEPS: Step[] = [
       MODELS.forEach((name, i) => {
         const x = w / 2 + (i ? 14 : -14 - boxW), from = x + boxW / 2;
         const path: Point[] = [[from, 62], [from, cardY - 14], [w / 2, 66], [w / 2, cardY - 2]];
-        out += box(x, 8, boxW, 54, '#2a65a8', '#e3edf6') + text(from, 41, name, 18, { weight: 600 })
+        out += box(x, 8, boxW, 54, '#613c69', '#e9e2ec') + text(from, 41, name, 18, { weight: 600 })
           + wire(curvePath(path)) + (u < .65 ? travelling(curve(path), (u / .6) * 1.4) : '');
       });
       return out + `<g opacity="${n(ease((u - .55) / .4))}">${box(w / 2 - cardW / 2, cardY, cardW, 132 - 2 * tight)}

@@ -53,14 +53,26 @@ export function PersonDetail({ person, recording, cleaned, onCleaned }: Props) {
   }, [run, phone, still])
 
   return (
-    <section aria-label="Selected person" className="rounded-xl bg-white px-6 py-[18px] phone:px-3 phone:py-2.5">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h2 className="text-[24px] phone:text-[20px]">{person.name}</h2>
-          <p className="text-[15px] text-ink-2">5 seconds of pulse</p>
+    <section aria-label="Selected person" className="px-7 py-[18px] short:py-3 phone:px-3 phone:py-2.5">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+        <div className="mr-auto">
+          <h2 className="text-[26px] phone:text-[20px]">{person.name}</h2>
+          <p className="text-[15px] leading-[1.3] text-ink-2">5 seconds of pulse</p>
+        </div>
+        <div role="group" aria-label="Signal shown" className="flex gap-1">
+          {[true, false].map((choice) => (
+            <button
+              key={String(choice)}
+              aria-pressed={cleaned === choice}
+              onClick={() => onCleaned(choice)}
+              className={`min-h-11 rounded-[12px] px-3.5 text-[16px] phone:text-[15px] ${cleaned === choice ? 'bg-second font-semibold' : 'text-ink-2 hover:bg-rule'}`}
+            >
+              {choice ? 'Cleaned' : 'Original'}
+            </button>
+          ))}
         </div>
         <button
-          className={`${primaryButton} phone:fixed phone:inset-x-4 phone:bottom-16 phone:z-4 phone:shadow-[0_0_0_8px_var(--color-ground)]`}
+          className={`${primaryButton} phone:fixed phone:inset-x-4 phone:bottom-16 phone:z-4 phone:shadow-[0_0_0_8px_var(--color-desk),0_24px_0_8px_var(--color-desk)]`}
           onClick={predict}
           disabled={run === 'working'}
         >
@@ -68,26 +80,14 @@ export function PersonDetail({ person, recording, cleaned, onCleaned }: Props) {
         </button>
       </div>
 
-      <div className="mt-2">
-        <div role="group" aria-label="Signal shown" className="flex justify-end gap-1">
-          {[true, false].map((choice) => (
-            <button
-              key={String(choice)}
-              aria-pressed={cleaned === choice}
-              onClick={() => onCleaned(choice)}
-              className={`min-h-[34px] rounded-lg px-3 text-[15px] ${cleaned === choice ? 'bg-second font-semibold' : 'text-ink-2'}`}
-            >
-              {choice ? 'Cleaned' : 'Original'}
-            </button>
-          ))}
-        </div>
+      <div className="mt-3 phone:mt-1.5">
         <SignalChart values={signal} label={`${cleaned ? 'Cleaned' : 'Original'} pulse signal, 5 seconds`} />
       </div>
 
       <div
         ref={outcome}
         aria-live="polite"
-        className="mt-2.5 flex min-h-[176px] flex-col justify-center border-t border-line pt-2.5 phone:min-h-[150px] phone:scroll-mb-32"
+        className="mt-2.5 flex min-h-[142px] flex-col justify-center border-t border-rule pt-2.5 phone:min-h-[150px] phone:scroll-mb-32"
       >
         {run === 'waiting' && (
           <p className="text-center text-ink-2">Press “Predict blood pressure” to see what the models say.</p>

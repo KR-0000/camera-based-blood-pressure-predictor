@@ -3,14 +3,14 @@ import { clamp, ease, line, mix, n, seg, soft, uniqueId } from './draw';
 import { linePath, type Recording } from './recording';
 import { text, trace, wave } from './screen';
 
-const INK = '#0e2348', MUTED = '#46587a';
+const INK = '#33263a', MUTED = '#5a4c61';
 const PANELS = [30, 350, 670], TOP_Y = 112, WIDE = 260, TALL = 308;
 const MIDDLE = TOP_Y + 180;
 const CARD_SETTLED = 13.05;
 
 export const fade = (body: string, opacity: number) => opacity <= 0 ? '' : `<g opacity="${n(clamp(opacity))}">${body}</g>`;
 const card = (x: number, y: number, w: number, h: number) =>
-  `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" rx="12" fill="#fff" stroke="#d8e2ec" stroke-width="2"/>`;
+  `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" rx="12" fill="#fff" stroke="#dcd5e0" stroke-width="2"/>`;
 const signal = (values: number[], x: number, y: number, w: number, h: number, width = 3) =>
   trace(linePath(values, x, y, w, h), width);
 
@@ -28,7 +28,7 @@ function cleaning(t: number, r: Recording) {
   return `<clipPath id="${id}"><rect x="0" y="0" width="${n(sweep)}" height="540"/></clipPath><clipPath id="${rest}"><rect x="${n(sweep)}" y="0" width="960" height="540"/></clipPath>
 <g clip-path="url(#${rest})">${line(linePath(r.noisy, x, MIDDLE - 55, w, 110), MUTED, 2)}</g>
 <g clip-path="url(#${id})">${signal(r.pulse, x, MIDDLE - 55, w, 110)}</g>
-${k > 0 && k < 1 ? line(`M${n(sweep)} ${MIDDLE - 70}V${MIDDLE + 70}`, '#2a65a8', 2.5) : ''}`;
+${k > 0 && k < 1 ? line(`M${n(sweep)} ${MIDDLE - 70}V${MIDDLE + 70}`, '#613c69', 2.5) : ''}`;
 }
 
 /* 2: the pulse opens into three lines */
@@ -52,9 +52,9 @@ function models(t: number) {
     const [cx, cy] = dot(column, i);
     columns[column + 1]?.forEach((_, j) => {
       const [bx, by] = dot(column + 1, j), d = `M${cx} ${cy}L${bx} ${by}`;
-      links += line(d, '#d8e2ec', 2) + fade(line(d, '#8fb0d6', 2), lit(column + 1));
+      links += line(d, '#dcd5e0', 2) + fade(line(d, '#b79dbd', 2), lit(column + 1));
     });
-    dots += `<circle cx="${cx}" cy="${cy}" r="11" fill="#dbe7f1"/>` + fade(`<circle cx="${cx}" cy="${cy}" r="11" fill="#2a65a8"/>`, lit(column));
+    dots += `<circle cx="${cx}" cy="${cy}" r="11" fill="#cfdccb"/>` + fade(`<circle cx="${cx}" cy="${cy}" r="11" fill="#613c69"/>`, lit(column));
   }));
   return links + dots;
 }
@@ -63,7 +63,7 @@ export function stages(t: number, r: Recording | null) {
   const titles = ['Data cleaning', 'Preprocessing', 'Machine learning models'];
   const shown = [ease(t, 12.6, 13), ease(t, 13, 13.4), ease(t, 13.2, 13.6)];
   let s = titles.map((title, i) => fade(
-    (i ? card(PANELS[i], TOP_Y, WIDE, TALL) + line(`M${PANELS[i] - 40} ${MIDDLE}h20m-8-8l8 8l-8 8`, '#8fb0d6', 4) : '')
+    (i ? card(PANELS[i], TOP_Y, WIDE, TALL) + line(`M${PANELS[i] - 40} ${MIDDLE}h20m-8-8l8 8l-8 8`, '#b79dbd', 4) : '')
     + text(PANELS[i] + WIDE / 2, TOP_Y + 40, title, 21, INK), shown[i])).join('');
   /* the first stage takes over the line once the large card has become its panel */
   if (r) s += (t >= CARD_SETTLED ? cleaning(t, r) : '') + preparing(t, r);

@@ -26,7 +26,7 @@ export function Histogram({ title, edges, counts }: { title: string; edges: numb
       >
         {PERCENTS.map((percent) => (
           <g key={percent}>
-            <path d={`M${left} ${y(percent)}H${width - 14}`} className="stroke-line" />
+            <path d={`M${left} ${y(percent)}H${width - 14}`} className="stroke-rule" />
             <text x={left - 6} y={y(percent) + 5} textAnchor="end">
               {percent}%
             </text>

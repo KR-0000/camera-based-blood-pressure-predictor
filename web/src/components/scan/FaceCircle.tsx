@@ -30,8 +30,8 @@ export function FaceCircle({ video, hidden, lit, progress, face }: Props) {
   return (
     // clipped a little all around, or the video shows through there as a hairline on the white page
     <div
-      className={`relative mx-auto max-w-full overflow-hidden [clip-path:inset(2px)] ${lit ? 'bg-white' : 'bg-second'} ${hidden ? 'hidden' : ''}`}
-      style={{ aspectRatio: `${shownWidth} / ${height}`, width: `calc(43dvh * ${shownWidth / height})` }}
+      className={`relative mx-auto max-w-full overflow-hidden [--tall:38dvh] [clip-path:inset(2px)] phone:[--tall:43dvh] ${lit ? 'bg-white' : 'bg-second'} ${hidden ? 'hidden' : ''}`}
+      style={{ aspectRatio: `${shownWidth} / ${height}`, width: `calc(var(--tall) * ${shownWidth / height})` }}
     >
       <video
         ref={video}
@@ -67,7 +67,7 @@ export function FaceCircle({ video, hidden, lit, progress, face }: Props) {
             rx={height / 30}
             fill="none"
             strokeWidth={height / 140}
-            className="stroke-white transition-transform duration-150 ease-out [filter:drop-shadow(0_0_2px_rgb(14_35_72/0.7))]"
+            className="stroke-white transition-transform duration-150 ease-out [filter:drop-shadow(0_0_2px_rgb(51_38_58/0.7))]"
             style={{ transform: `translate(${shownWidth / 2 - face.x * height}px, ${(face.y + 0.5) * height}px)` }}
           />
         )}

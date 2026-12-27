@@ -11,11 +11,10 @@ export const BuiltBy = () => (
   </span>
 )
 
-/** `iconOnPhone`: the header has no room for the word on a phone. */
-export const GitHubLink = ({ iconOnPhone = false }: { iconOnPhone?: boolean }) => (
+export const GitHubLink = ({ iconOnly = false }: { iconOnly?: boolean }) => (
   <ExternalLink
     href={GITHUB_URL}
-    className={`min-h-10 hover:underline ${iconOnPhone ? 'phone:min-w-10 phone:justify-center phone:[&>svg:first-child]:size-[22px] phone:[&>span]:sr-only phone:[&>svg:last-child]:hidden' : ''}`}
+    className={`min-h-10 hover:underline ${iconOnly ? 'min-w-10 justify-center [&>span]:sr-only [&>svg:first-child]:size-[22px] [&>svg:last-child]:hidden' : ''}`}
   >
     <GitHubIcon />
     <span>GitHub</span>

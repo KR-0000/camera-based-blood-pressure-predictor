@@ -3,9 +3,9 @@ import { closeness } from './closeness'
 
 function Pair({ title, pressure, className }: { title: string; pressure: Pressure; className: string }) {
   return (
-    <div className={`rounded-[10px] border p-2 ${className}`}>
-      <h3 className="text-[16px] phone:text-[14px]">{title}</h3>
-      <p className="text-[40px] leading-[1.2] tabular-nums phone:text-[30px]">
+    <div className={className}>
+      <h3 className="text-[16px] font-normal text-ink-2 phone:text-[14px]">{title}</h3>
+      <p className="text-[46px] leading-[1.15] whitespace-nowrap tabular-nums phone:text-[32px]">
         <b className="font-semibold">{pressure.sbp}</b>
         <span className="mx-1.5 text-ink-2">/</span>
         <b className="font-semibold">{pressure.dbp}</b>{' '}
@@ -18,9 +18,9 @@ function Pair({ title, pressure, className }: { title: string; pressure: Pressur
 export function Prediction({ predicted, actual }: { predicted: Pressure; actual: Pressure }) {
   return (
     <>
-      <div className="grid grid-cols-2 gap-4 text-center">
-        <Pair title="Predicted blood pressure" pressure={predicted} className="border-second bg-second" />
-        <Pair title="Actual blood pressure" pressure={actual} className="border-line" />
+      <div className="grid grid-cols-2 text-center">
+        <Pair title="Predicted blood pressure" pressure={predicted} className="text-main" />
+        <Pair title="Actual blood pressure" pressure={actual} className="border-l border-rule" />
       </div>
       <p className="mt-2 text-center leading-[1.35] font-semibold">{closeness(predicted, actual)}</p>
       <p className="mt-0.5 text-center text-[15px] text-ink-2">

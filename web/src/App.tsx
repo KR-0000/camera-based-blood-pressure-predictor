@@ -40,13 +40,13 @@ export default function App() {
     <>
       {/* not a plain link: the address after "#" names the page */}
       <button
-        className="absolute -left-[999px] z-10 bg-white px-3 py-2 focus:top-2 focus:left-2"
+        className="fixed top-2 left-2 z-10 -translate-y-20 rounded-[10px] bg-paper px-3 py-2 focus:translate-y-0"
         onClick={() => main.current?.focus()}
       >
         Skip to content
       </button>
       <Header route={route} />
-      <Disclaimer route={route} />
+      <Disclaimer />
       <main ref={main} tabIndex={-1} className="flex min-w-0 flex-1 flex-col">
         <Page />
       </main>

@@ -1,7 +1,7 @@
 interface Bar {
   label: string
   value: number
-  /** drawn in the main blue; the others are the quiet comparison */
+  /** drawn in the main color; the others are the quiet comparison */
   strong?: boolean
 }
 
@@ -17,7 +17,7 @@ export function Bars({ bars, max, format }: { bars: Bar[]; max: number; format: 
           <span className="mt-1 flex items-center gap-2">
             <span aria-hidden="true" className="h-3.5 flex-1">
               <span
-                className={`block h-full min-w-[3px] rounded-r ${strong ? 'bg-main' : 'bg-[#b9cde0]'}`}
+                className={`block h-full min-w-[3px] rounded-r ${strong ? 'bg-main' : 'bg-quiet'}`}
                 style={{ width: `${(value / max) * 100}%` }}
               />
             </span>

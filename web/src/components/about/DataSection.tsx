@@ -1,9 +1,8 @@
 import { Bars } from './Bars'
-import { Block, figureTitle, note, text } from './Block'
+import { Block, figureTitle, note, Sheet } from './Block'
 import data from './data.json'
 import { Histogram } from './Histogram'
 import { PRESSURE_TICKS, RecordedFigure } from './RecordedFigure'
-import { SectionHeading } from './SectionHeading'
 import { SplitBar } from './SplitBar'
 import { StepsFigure } from './StepsFigure'
 import { TraceChart } from './TraceChart'
@@ -23,24 +22,26 @@ const kept = data.splits.train + data.splits.validation + data.splits.test
 
 export function DataSection() {
   return (
-    <>
-      <SectionHeading id="the-data">The data</SectionHeading>
-
-      <Block title="What was recorded">
-        <p className={text}>
+    <Sheet id="the-data" title="The data">
+      <Block
+        title="What was recorded"
+        text={<p>
           12,000 recordings from hospital patients. Each one has a finger light sensor (PPG), a pressure sensor inside an
           artery (ABP) and a heart tracing (ECG), measured 125 times a second. We used the first two.
-        </p>
+        </p>}
+      >
         <RecordedFigure />
       </Block>
 
-      <Block title="What was removed">
-        <p className={text}>
+      <Block
+        title="What was removed"
+        text={<p>
           The recordings were cut into 528,828 pieces of 5 seconds. 14 recordings were exact copies of others, so their
-          700 pieces were left out. Another {count(removedTotal)} pieces were removed for the reasons below, and{' '}
+          700 pieces were left out. Another {count(removedTotal)} pieces were removed for the reasons shown, and{' '}
           {count(kept)} were kept.
-        </p>
-        <div className="mt-5 grid grid-cols-2 items-start gap-10 phone:grid-cols-1 phone:gap-6">
+        </p>}
+      >
+        <div className="grid grid-cols-2 items-start gap-10 phone:grid-cols-1 phone:gap-6">
           <Bars
             bars={removed.map(([reason, value]) => ({ label: REASONS[reason], value, strong: false }))}
             max={Math.max(...removed.map(([, value]) => value))}
@@ -66,30 +67,36 @@ export function DataSection() {
         </div>
       </Block>
 
-      <Block title="From original to model input">
-        <p className={text}>Every kept piece goes through the same steps, and so does your camera recording.</p>
+      <Block
+        title="From original to model input"
+        text={<p>Every kept piece goes through the same steps, and so does your camera recording.</p>}
+      >
         <StepsFigure />
       </Block>
 
-      <Block title="Blood pressures in the data">
-        <p className={text}>
+      <Block
+        title="Blood pressures in the data"
+        text={<p>
           Most pieces are near the middle, so the models saw few very low or very high pressures.
-        </p>
-        <div className="mt-4 grid grid-cols-2 gap-8 phone:grid-cols-1 phone:gap-5">
+        </p>}
+      >
+        <div className="grid grid-cols-2 gap-8 phone:grid-cols-1 phone:gap-5">
           <Histogram title="Systolic (top)" {...data.histograms.sbp} />
           <Histogram title="Diastolic (bottom)" {...data.histograms.dbp} />
         </div>
         <p className={`${note} mt-2`}>Training and validation pieces.</p>
       </Block>
 
-      <Block title="Keeping the test fair">
-        <p className={text}>
+      <Block
+        title="Keeping the test fair"
+        text={<p>
           All pieces from one recording stay in the same group, so the models are never scored on a recording they
           learned from. Patient names are not in the data, so one patient could still appear in two groups through
           different recordings.
-        </p>
+        </p>}
+      >
         <SplitBar splits={data.splits} />
       </Block>
-    </>
+    </Sheet>
   )
 }

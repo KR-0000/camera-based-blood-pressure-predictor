@@ -32,7 +32,7 @@ export function TraceChart({ values, label, tone, ticks, dots = [], time, gutter
     <svg ref={svg} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label} className={`block w-full ${className}`}>
       {SECONDS.map((s) => (
         <g key={s}>
-          <path d={`M${x(s / 5)} ${top}V${bottom}`} className="stroke-line" />
+          <path d={`M${x(s / 5)} ${top}V${bottom}`} className="stroke-rule" />
           {time && (
             <text
               x={x(s / 5)}
@@ -47,7 +47,7 @@ export function TraceChart({ values, label, tone, ticks, dots = [], time, gutter
       ))}
       {ticks?.map((tick) => (
         <g key={tick}>
-          <path d={`M${x(0)} ${y(tick)}H${x(1)}`} className="stroke-line" />
+          <path d={`M${x(0)} ${y(tick)}H${x(1)}`} className="stroke-rule" />
           <text x={gutter - 2} y={y(tick) + 5} textAnchor="end" className="fill-ink-2 text-[14px] phone:text-[13px]">
             {tick}
           </text>
@@ -55,10 +55,10 @@ export function TraceChart({ values, label, tone, ticks, dots = [], time, gutter
       ))}
       <path
         d={linePath(values, x, y)}
-        className={`fill-none stroke-2 [stroke-linecap:round] [stroke-linejoin:round] ${STROKES[tone]}`}
+        className={`fill-none stroke-2 [stroke-rulecap:round] [stroke-rulejoin:round] ${STROKES[tone]}`}
       />
       {dots.map((i) => (
-        <circle key={i} cx={x(i / (values.length - 1))} cy={y(values[i])} r="4.5" className="fill-main stroke-white stroke-2" />
+        <circle key={i} cx={x(i / (values.length - 1))} cy={y(values[i])} r="4.5" className="fill-main stroke-paper stroke-2" />
       ))}
     </svg>
   )

@@ -1,31 +1,24 @@
 import { useState } from 'react'
 import { STEPS } from '../art/howSteps'
 import { StepDrawing } from '../art/StepDrawing'
-import { primaryButton, secondaryButton } from '../components/button'
+import { deskButton, primaryButton } from '../components/button'
 import { Dialog } from '../components/Dialog'
-import { Page } from '../components/Page'
+import { column, Desk, Page } from '../components/Page'
 
-/* phones have no room for the five names, so the buttons become dots */
-function Timeline({ at, onPick }: { at: number; onPick: (step: number) => void }) {
+/** The five steps as cards on the desk. A phone has no room for the names, so there they are numbers. */
+function Steps({ at, onPick }: { at: number; onPick: (step: number) => void }) {
   return (
-    <ol className="mt-[18px] grid grid-cols-5 phone:mt-1 phone:flex phone:justify-center phone:gap-0.5 squat:mt-0">
+    <ol className="grid grid-cols-5 gap-3 compact:gap-2 phone:order-first phone:col-span-2 phone:mb-0.5">
       {STEPS.map((step, i) => (
-        <li
-          key={step.name}
-          className="relative before:absolute before:top-[18px] before:right-[calc(50%+24px)] before:h-0.5 before:w-[calc(100%-48px)] before:bg-line first:before:hidden phone:before:hidden"
-        >
+        <li key={step.name}>
           <button
             type="button"
             aria-current={i === at ? 'step' : undefined}
             aria-label={step.name}
             onClick={() => onPick(i)}
-            className="group flex w-full flex-col items-center gap-1.5 px-1 text-[16px] leading-tight text-ink-2 aria-[current=step]:font-semibold aria-[current=step]:text-ink phone:h-8 phone:w-10 phone:justify-center phone:px-0"
+            className={`flex h-full min-h-[68px] w-full items-center gap-3 rounded-[14px] px-4 py-2 text-left text-[17px] leading-[1.2] transition-colors compact:gap-2 compact:px-3 compact:text-[15.5px] phone:min-h-11 phone:justify-center phone:px-0 ${i === at ? 'bg-main font-semibold text-white' : 'bg-paper hover:bg-white'}`}
           >
-            <i
-              className={`flex size-9 items-center justify-center rounded-[10px] border font-semibold not-italic group-aria-[current=step]:border-main group-aria-[current=step]:bg-main group-aria-[current=step]:text-white phone:size-3 phone:rounded-full phone:text-[0px] ${i < at ? 'border-line bg-second' : 'border-line bg-white'}`}
-            >
-              {i + 1}
-            </i>
+            <span className={`text-[24px] font-semibold phone:text-[18px] ${i === at ? '' : 'text-main'}`}>{i + 1}</span>
             <span className="phone:hidden">{step.name}</span>
           </button>
         </li>
@@ -34,7 +27,7 @@ function Timeline({ at, onPick }: { at: number; onPick: (step: number) => void }
   )
 }
 
-const cell = 'border-b border-line px-1.5 py-2'
+const cell = 'border-b border-rule px-1.5 py-2'
 const rows = [
   ["This site's prediction", '11', '6'],
   ['Guessing the same typical value for everyone', '18', '9'],
@@ -77,50 +70,58 @@ export default function HowItWorks() {
   const last = at === STEPS.length - 1
 
   return (
-    <Page className="pt-[22px] pb-[18px] phone:pt-2.5 phone:pb-3">
-      <h1 className="text-center phone:text-[22px] squat:sr-only">How it works</h1>
-      <Timeline at={at} onPick={setAt} />
-      <div className="mt-4 flex items-center justify-center gap-3.5 phone:mt-0.5 phone:justify-between">
-        <button
-          type="button"
-          className={`${secondaryButton} w-[150px] phone:min-h-11 phone:w-[118px] phone:px-2`}
-          disabled={at === 0}
-          onClick={() => setAt(at - 1)}
-        >
-          Back
-        </button>
-        <p className="hidden font-semibold whitespace-nowrap phone:block squat:text-[15px]">
-          Step {at + 1} of {STEPS.length}
-        </p>
-        <button
-          type="button"
-          className={`${primaryButton} w-[150px] phone:min-h-11 phone:w-[118px] phone:px-2`}
-          onClick={() => setAt(last ? 0 : at + 1)}
-        >
-          {last ? 'Start again' : 'Next'}
-        </button>
+    <Page>
+      <div className={`${column} grid flex-1 grid-cols-[minmax(0,5fr)_minmax(0,8fr)] content-center gap-12 compact:gap-8 phone:flex phone:flex-col phone:items-stretch phone:gap-2`}>
+        <div className="phone:pt-1">
+          <h1 className="squat:sr-only">How it works</h1>
+          <div aria-live="polite" className="mt-6 min-h-[248px] short:mt-3 phone:mt-1.5 phone:min-h-[108px]">
+            <h2 className="text-[26px] phone:text-[19px]">
+              {at + 1}. {step.name}
+            </h2>
+            <p className="mt-2 max-w-[42ch] text-[19px] leading-[1.5] text-ink-2 phone:mt-0.5 phone:max-w-none phone:text-[15px] phone:leading-[1.4]">
+              {step.text}
+            </p>
+          </div>
+        </div>
+        {/* a sheet of paper on the wall */}
+        <div className="my-4 rounded-[18px] bg-paper p-7 short:my-3 short:p-4 phone:mt-0 phone:mb-3 phone:flex phone:min-h-[170px] squat:min-h-[160px] phone:flex-1 phone:self-stretch phone:p-3">
+          <div className="relative h-[clamp(230px,calc(100dvh-400px),440px)] w-full big:h-[clamp(230px,calc(80dvh-400px),480px)] phone:h-auto">
+            <StepDrawing step={step} />
+          </div>
+        </div>
       </div>
 
-      <section className="mt-[18px] grid grid-cols-[minmax(0,4fr)_minmax(0,7fr)] items-center gap-8 rounded-xl bg-white px-7 py-[26px] phone:mt-2.5 phone:flex phone:flex-1 phone:flex-col phone:items-stretch phone:gap-2 phone:p-3.5 squat:px-3 squat:py-2.5">
-        <div aria-live="polite">
-          <h2 className="text-2xl phone:text-[19px]">
-            {at + 1}. {step.name}
-          </h2>
-          <p className="mt-2.5 text-ink-2 phone:mt-1 phone:text-[15px] phone:leading-[1.4]">{step.text}</p>
-        </div>
-        <div className="relative h-[clamp(210px,calc(100dvh-450px),360px)] big:h-[clamp(210px,calc(80dvh-450px),360px)] phone:h-auto phone:min-h-[170px] phone:flex-1">
-          <StepDrawing step={step} />
-        </div>
-      </section>
-
-      {/* one place on every step: under a card of constant height, so it never moves */}
-      <button
-        type="button"
-        className="mt-2 min-h-10 self-center text-[16px] text-main underline underline-offset-4 phone:mt-1 phone:min-h-8 phone:text-[15px]"
-        onClick={() => setAsking(true)}
+      <Desk
+        className="phone:pb-1"
+        foot={
+          <button
+            type="button"
+            className="min-h-11 text-[16px] text-main underline underline-offset-4 phone:text-[15px]"
+            onClick={() => setAsking(true)}
+          >
+            How accurate is it?
+          </button>
+        }
       >
-        How accurate is it?
-      </button>
+        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-stretch gap-3 compact:gap-2 phone:grid-cols-2">
+          <button
+            type="button"
+            className={`${deskButton} w-[104px] compact:w-[84px] phone:w-auto`}
+            disabled={at === 0}
+            onClick={() => setAt(at - 1)}
+          >
+            Back
+          </button>
+          <Steps at={at} onPick={setAt} />
+          <button
+            type="button"
+            className={`${primaryButton} w-[132px] px-2! compact:w-[112px] phone:min-h-11 phone:w-auto`}
+            onClick={() => setAt(last ? 0 : at + 1)}
+          >
+            {last ? 'Start again' : 'Next'}
+          </button>
+        </div>
+      </Desk>
       {asking && <AccuracyDialog onClose={() => setAsking(false)} />}
     </Page>
   )

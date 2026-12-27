@@ -28,18 +28,19 @@ function acting(t: number): Pose {
 
   /* eyes: desk, up to us, the phone, then the screen */
   const look = track(t, [[0, [1, 5]], [.35, [1, 5]], [.8, [0, 0]], [1.55, [0, 0]], [1.95, [5, 6]], [2.8, [5, 6]], [3.6, [4, 2]]]);
+  const light = ease(t, 6.25, 6.5) * (1 - ease(t, 12.2, 12.5)); // on for as long as the app scans
   let pose: Pose = {
     breath: br, blink, look, tilt: track(t, [[0, 0], [.8, -3], [1.55, -3], [2.1, 4], [3.6, 2]]),
     brow: Math.max(bump(t, .7, 1.6), bump(t, 1.7, 2.4)), smile: track(t, [[0, .1], [.6, .1], [1.1, .85], [1.8, .6], [2.4, .2]]),
     point: { elbow: REST.elbow, wrist: REST.wrist, angle: REST.angle, ext: 0 },
-    hold: { elbow: HOLD.elbow, rest, restAngle: 178 }, phone, mug: [56, 402],
+    hold: { elbow: HOLD.elbow, rest, restAngle: 178 }, phone: { ...phone, light }, mug: [56, 402],
   };
 
   /* covering the camera: the same gesture as the home loop */
   if (t > 6.2 && t < 19) {
     const k = ease(t, 7.2, 8.5), settle = t > 8.5 && t < 9.2 ? Math.sin((t - 8.5) * 13) * Math.exp(-(t - 8.5) * 6) : 0;
     const c = cover(k, { antic: bump(t, 6.9, 7.5), settle, br });
-    pose = { ...pose, smile: .25, point: { ...c.point, press: ease(t, 8.4, 8.62) }, phone: c.phone, lift: 6 * k, tilt: 2 + 3 * k };
+    pose = { ...pose, smile: .25, point: { ...c.point, press: ease(t, 8.4, 8.62) }, phone: { ...c.phone, light }, lift: 6 * k, tilt: 2 + 3 * k };
   }
 
   /* the ending: phone lowered, hand resting, eyes to the viewer, a smile and a small nod */
@@ -60,14 +61,14 @@ const view = (t: number) => track(t, [[0, [200, 300, 1.45]], [1.6, [200, 300, 1.
 const window_ = (t: number, a: number, b: number, d = .3) => ease(t, a, a + d, soft) * (1 - ease(t, b - d, b, soft));
 
 const CAPTIONS: [number, number, string][] = [
-  [1, 3.8, 'Curious about your blood pressure?'], [4.1, 6.6, 'Open the app and tap “With your finger”'],
-  [6.9, 9.4, 'Cover the camera with your fingertip'], [9.7, 12.6, 'The app records your pulse'],
+  [1, 3.8, 'Curious about your blood pressure?'], [4.1, 6.1, 'Open the app and tap “With your finger”'],
+  [6.2, 7.7, 'Your phone’s light turns on'], [7.75, 9.5, 'Cover the camera and the light with a fingertip'], [9.7, 12.6, 'The app records your pulse'],
   [12.9, 14.7, 'The signal is cleaned'], [14.9, 16.7, 'It is prepared for the models'],
   [16.9, 18.9, 'Machine learning models predict your blood pressure'],
 ];
 const captions = (t: number) => CAPTIONS.map(([a, b, words]) => {
   const w = words.length * 14.4 + 56, y = 464 + 10 * (1 - out(seg(t, a, a + .5)));
-  return fade(`<rect x="${n((FILM_WIDTH - w) / 2)}" y="${n(y)}" width="${n(w)}" height="54" rx="12" fill="#fff" stroke="#d8e2ec"/>`
+  return fade(`<rect x="${n((FILM_WIDTH - w) / 2)}" y="${n(y)}" width="${n(w)}" height="54" rx="12" fill="#fff" stroke="#dcd5e0"/>`
     + text(FILM_WIDTH / 2, n(y + 37), words, 30), window_(t, a, b));
 }).join('');
 
@@ -81,19 +82,19 @@ function grown(body: string, k: number, at: number[], ph: Phone) {
 
 function result(t: number) {
   const k = ease(t, 19.4, 19.9, out);
-  return fade(`<g transform="translate(556 ${n(72 + 24 * (1 - k))})"><rect width="344" height="224" rx="12" fill="#fff" stroke="#d8e2ec" stroke-width="2"/>
-${text(172, 96, '118 / 74', 66, '#0e2348', 700)}${text(172, 140, 'Predicted blood pressure', 26, '#46587a', 400)}
-<rect x="118" y="166" width="108" height="36" rx="8" fill="#e3edf6"/>${text(172, 191, 'Example', 22, '#15396b')}</g>`, k);
+  return fade(`<g transform="translate(556 ${n(72 + 24 * (1 - k))})"><rect width="344" height="224" rx="12" fill="#fff" stroke="#dcd5e0" stroke-width="2"/>
+${text(172, 96, '118 / 74', 66, '#33263a', 700)}${text(172, 140, 'Predicted blood pressure', 26, '#5a4c61', 400)}
+<rect x="118" y="166" width="108" height="36" rx="8" fill="#e9e2ec"/>${text(172, 191, 'Example', 22, '#4d2e54')}</g>`, k);
 }
 
 /** The whole picture at second t, as SVG content for a 960 x 540 view. */
 export function filmFrame(t: number, recording: Recording | null) {
   t = clamp(t, 0, FILM_SECONDS);
   const at = view(t), pose = acting(t);
-  let s = `<rect width="${FILM_WIDTH}" height="${FILM_HEIGHT}" fill="#e7eff6"/><g transform="translate(${FILM_WIDTH / 2} ${FILM_HEIGHT / 2}) scale(${n(at[2])}) translate(${n(-at[0])} ${n(-at[1])})">${room()}${drawPerson(pose)}</g>`;
+  let s = `<rect width="${FILM_WIDTH}" height="${FILM_HEIGHT}" fill="#dde7da"/><g transform="translate(${FILM_WIDTH / 2} ${FILM_HEIGHT / 2}) scale(${n(at[2])}) translate(${n(-at[0])} ${n(-at[1])})">${room()}${drawPerson(pose)}</g>`;
   /* soften the room while a screen or diagram is in front */
   const wash = Math.max(.7 * window_(t, 3.8, 6.8, .6), ease(t, 9.6, 10.5) * (1 - ease(t, 19.05, 19.4)));
-  s += `<rect width="${FILM_WIDTH}" height="${FILM_HEIGHT}" fill="#eef4f9" opacity="${n(wash)}"/>`;
+  s += `<rect width="${FILM_WIDTH}" height="${FILM_HEIGHT}" fill="#eef3ec" opacity="${n(wash)}"/>`;
   if (t > 3.8 && t < 6.9) s += grown(appScreen(t), ease(t, 3.9, 4.65) * (1 - ease(t, 6.15, 6.8)), at, pose.phone);
   if (t >= 9.4 && t < 19.1) {
     const screen = shell(scanScreen({ near: 1, on: 1, t, time: t - 8.8, progress: seg(t, 8.7, 12.2) }));

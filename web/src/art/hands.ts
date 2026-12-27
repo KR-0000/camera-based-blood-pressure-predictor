@@ -26,7 +26,7 @@ export const WRIST: Point = [28, 45];
 export const holdBehind = () => path('M10 -1C17 -5 23 1 24.500 9C26.500 19 31 28 36 40L22 52C17 46 8 40 5 31C3 20 5 6 10 -1Z', SKIN.base);
 const fingers = 'M22 3C15 0 8 -.5 3 .5C-2 1.500 -2 7.500 3 8.200C-4 8 -5 15.500 1 16.200C-4.500 17 -3.500 23.500 2 23.500C-.500 26 1 30 6 30C11 31.500 17 33 24 31C28 22 27 10 22 3Z';
 export function holdFront() {
-  return clip('M-17 -34h34v68h-34Z', path(fingers, '#22324f', 'transform="translate(-1.500 2)"'))
+  return clip('M-17 -34h34v68h-34Z', path(fingers, '#2c2033', 'transform="translate(-1.500 2)"'))
     + path(fingers, SKIN.base)
     + line('M3 8.200Q8 8.700 13 10M1.500 16.200Q7 16.400 12.500 17.800M2.500 23.500Q7 23.500 11.500 24.800', SKIN.shade, 1.1);
 }

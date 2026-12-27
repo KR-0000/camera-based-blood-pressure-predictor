@@ -4,7 +4,7 @@ import { RECORD_SECONDS } from '../../capture/scan'
 import { primaryButton, secondaryButton } from '../button'
 import { Dots } from '../Dots'
 import { BackIcon } from '../Icons'
-import { Page } from '../Page'
+import { column, Desk, Page } from '../Page'
 import { ColorGuide } from './ColorGuide'
 import { FaceCircle } from './FaceCircle'
 import { FingerDial } from './FingerDial'
@@ -61,21 +61,22 @@ export function ScanScreen({ kind }: { kind: ScanKind }) {
     state.step === 'starting' ? 'Getting ready' : state.step === 'analyzing' ? 'Reading your pulse' : (live?.text ?? '')
 
   return (
-    <Page className="items-center pb-3 text-center">
+    <Page>
+      <div className={`${column} flex flex-1 flex-col items-center pb-3 text-center`}>
       <a
         href="#/"
-        className="mt-2 inline-flex min-h-11 items-center gap-1.5 self-start rounded-lg text-[16px] text-ink-2 underline-offset-4 hover:underline phone:mt-1"
+        className="inline-flex min-h-11 items-center gap-1.5 self-start rounded-lg text-[16px] text-ink-2 underline-offset-4 hover:underline"
       >
         <BackIcon />
         Back to home
       </a>
-      <div ref={body} className="flex w-full max-w-[600px] flex-1 flex-col items-center justify-center gap-3.5 py-3 phone:gap-2.5 phone:py-2">
+      <div ref={body} className={`flex w-full ${state.step === 'ready' ? 'max-w-[980px]' : 'max-w-[600px]'} flex-1 flex-col items-center justify-center gap-3.5 py-3 phone:gap-2.5 phone:py-2`}>
         {/* always present, so that screen readers hear each change */}
         <p
           role="status"
           className={
             message
-              ? `flex min-h-16 items-center justify-center text-[24px] leading-[1.3] font-semibold text-balance phone:min-h-14 phone:text-[21px] ${live?.warn ? 'text-[#8a3f12]' : ''}`
+              ? `flex min-h-16 items-center justify-center text-[24px] leading-[1.3] font-semibold text-balance phone:min-h-14 phone:text-[21px] ${live?.warn ? 'text-warn' : ''}`
               : 'sr-only'
           }
         >
@@ -141,6 +142,9 @@ export function ScanScreen({ kind }: { kind: ScanKind }) {
           </Notice>
         )}
       </div>
+      </div>
+      {/* a phone needs the height for the camera picture */}
+      <Desk className="phone:hidden" />
     </Page>
   )
 }

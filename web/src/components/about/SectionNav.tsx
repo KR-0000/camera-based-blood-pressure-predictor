@@ -30,7 +30,7 @@ export function useCurrentSection() {
 }
 
 interface Props {
-  /** left out on a phone, where the row scrolls away and so marks nothing */
+  /** left out for the row at the top, which scrolls away: it marks nothing and leaves out the top */
   current?: string
   className: string
 }
@@ -47,14 +47,14 @@ export function SectionNav({ current, className }: Props) {
 
   return (
     <nav aria-label="Sections of this page" className={className}>
-      {SECTIONS.map(({ id, name }) => (
+      {SECTIONS.slice(current ? 0 : 1).map(({ id, name }) => (
         <button
           key={id}
           onClick={() => go(id)}
           aria-current={current === id ? 'location' : undefined}
-          className={`min-h-11 text-left text-[16px] underline-offset-4 phone:text-main phone:underline ${
-            current === id ? 'border-main font-semibold text-ink' : 'border-line text-ink-2'
-          } border-l-[3px] pl-3 phone:border-l-0 phone:pl-0`}
+          className={`min-h-11 text-left text-[16px] underline-offset-4 ${
+            current === undefined ? 'text-main underline' : current === id ? 'font-semibold text-ink underline decoration-pulse decoration-2 underline-offset-8' : 'text-ink-2 hover:text-ink'
+          }`}
         >
           {name}
         </button>

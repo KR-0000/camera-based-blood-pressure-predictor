@@ -1,8 +1,9 @@
-// The home loop: everything on screen is heroScene(t), one 8 second cycle.
+// The home loop: everything on screen is sceneAt(t), one 8 second cycle.
 import { add, bez, bump, ease, mix, n, out, rot, seg, smooth, soft, uniqueId, type Point } from './draw';
+import { cameraView } from './cameraView';
 import { TIP } from './hands';
 import { camera, drawPerson, room, wristFor, type Pose } from './person';
-import { scanScreen, shell, type ScanState } from './screen';
+import { scanScreen, shell, text, trace, wave, type ScanState } from './screen';
 
 export const LOOP_SECONDS = 8;
 /* the moment shown to people who asked for less motion: finger on the camera, pulse drawn */
@@ -51,22 +52,45 @@ function screenState(t: number): ScanState {
   return { near: reach(t), on, t, time: Math.min(9, Math.max(0, t - ON - .25)), progress: seg(t, ON + .3, OFF) };
 }
 
-/* wide is the side by side composition; narrow is for a phone screen */
-export const LAYOUT = {
-  wide: { w: 606, h: 470, panel: [404, 470], crop: '44 106 312 363', screen: [416, 36, 1.04], link: 'M340 214C372 188 396 188 418 196', minHeight: 180 },
-  narrow: { w: 400, h: 430, panel: [240, 430], crop: '74 46 256 458', screen: [240, 40, .87], link: 'M196 208C214 184 228 184 244 196', minHeight: 190 },
-};
+/* where the big phone stands in the wide scene: right of the person, on the desk */
+const BIG = { x: 350, y: 126, s: .78 };
+export const SCENE = { left: 32, right: BIG.x + 180 * BIG.s, height: 312 };
+/* on a phone there is only room for the part of that screen that matters */
+const CLOSE = { x: 330, y: 150, w: 190, h: 258 };
+export const CLOSE_SCENE = { left: 78, right: CLOSE.x + CLOSE.w, height: 300 };
 
-export function heroScene(t: number, narrow: boolean) {
-  const c = LAYOUT[narrow ? 'narrow' : 'wide'];
+/* the finger on the camera, and the pulse it gives, without the small print */
+function closeUp(t: number) {
+  const { near = 0, on = 0, time = 0, progress = 0 } = screenState(t), cx = CLOSE.x + CLOSE.w / 2;
+  const ring = (color: string, extra = '') => `<circle cx="${cx}" cy="${CLOSE.y + 82}" r="69" fill="none" stroke="${color}" stroke-width="7" ${extra}/>`;
+  return `<rect x="${CLOSE.x}" y="${CLOSE.y}" width="${CLOSE.w}" height="${CLOSE.h}" rx="26" fill="#fbfdfe" stroke="#3d2d45" stroke-width="7"/>`
+    + `<g transform="translate(${cx} ${CLOSE.y + 82}) scale(1.55)">${cameraView(near)}</g>` + ring('#dcd5e0')
+    + (progress ? ring('#613c69', `stroke-linecap="round" pathLength="100" stroke-dasharray="${n(progress * 100)} 100" transform="rotate(-90 ${cx} ${CLOSE.y + 82})" opacity="${n(on)}"`) : '')
+    + (on < .3 ? `<g opacity="${n(1 - on / .3)}">${text(cx, CLOSE.y + 190, 'Place your finger', 21)}${text(cx, CLOSE.y + 217, 'on the camera', 21)}</g>` : '')
+    + (on > .3 ? `<g opacity="${n((on - .3) / .7)}">${trace(wave(CLOSE.x + 20, CLOSE.x + CLOSE.w - 20, CLOSE.y + 212, 34, t, { reveal: time / 1.4, beat: 56 }), 6)}</g>` : '');
+}
+
+/** The person at the desk, with the wall and desk running to the edges and the phone's screen enlarged beside them. */
+export function sceneAt(t: number, narrow = false) {
   const pose = heroPose(t);
-  if (narrow) pose.mug = null; // no room for the mug on a phone
-  const push = 1 + .06 * pose.k, cx = 220, cy = 310;
-  const tap = bump(t, ON - .05, ON + .55), cam = camera(pose.phone);
-  const ring = tap ? `<circle cx="${n(cam[0])}" cy="${n(cam[1])}" r="${n(7 + 12 * out(seg(t, ON - .05, ON + .55)))}" fill="none" stroke="#2a65a8" stroke-width="1.8" opacity="${n(tap * .8)}"/>` : '';
+  const light = ease(t, .3, .55) * (1 - ease(t, 7.3, 7.6));
+  pose.phone = { ...pose.phone, light };
+  if (narrow) pose.mug = null;
+  const { x, y } = pose.phone;
+  const far = narrow ? [CLOSE.x + 12, CLOSE.y + 8, CLOSE.y + CLOSE.h - 8] : [BIG.x + 12, BIG.y + 10, BIG.y + 370 * BIG.s - 10];
+  /* two edges opening from the phone in the hand to the big one: this is that screen, seen close */
+  const beam = `<path d="M${n(x + 10)} ${n(y - 30)}L${far[0]} ${far[1]}V${far[2]}L${n(x + 10)} ${n(y + 30)}Z" fill="#fff" opacity=".42"/>`;
+  const screen = narrow ? closeUp(t) : `<g transform="translate(${BIG.x} ${BIG.y}) scale(${BIG.s})">${shell(scanScreen(screenState(t)))}</g>`;
+  return room(false) + beam + drawPerson(pose, false) + screen; // the big phone stands where the plant would
+}
+
+/** Only the wall and the desk, for screens too small for the person. */
+export const emptyDesk = () => `<rect x="-9000" y="-9000" width="18000" height="9999" fill="#dde7da"/><rect x="-9000" y="420" width="18000" height="13" fill="#c89f69"/><rect x="-9000" y="433" width="18000" height="9000" fill="#ecd6b0"/>`;
+
+/** The person looking into the camera, their face filling the circle. 200 x 200. */
+export function faceScene() {
   const id = uniqueId();
-  return `<clipPath id="${id}"><rect width="${c.panel[0]}" height="${c.panel[1]}" rx="12"/></clipPath>
-<g clip-path="url(#${id})"><svg width="${c.panel[0]}" height="${c.panel[1]}" viewBox="${c.crop}" preserveAspectRatio="xMidYMax slice"><g transform="translate(${cx} ${cy}) scale(${n(push)}) translate(${-cx} ${-cy})">${room(false)}${drawPerson(pose)}${ring}</g></svg></g>
-<path d="${c.link}" fill="none" stroke="#2a65a8" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="1 8"/>
-<g transform="translate(${c.screen[0]} ${c.screen[1]}) scale(${c.screen[2]})">${shell(scanScreen(screenState(t)))}</g>`;
+  const pose: Pose = { ...heroPose(0), look: [0, 0], tilt: 0, smile: .5, mug: null };
+  return `<clipPath id="${id}"><circle cx="100" cy="100" r="92"/></clipPath><g clip-path="url(#${id})"><g transform="translate(100 104) scale(1.12) translate(-200 -208)">${room(false)}${drawPerson(pose, false)}</g>`
+    + '<rect x="40" y="28" width="120" height="140" rx="9" fill="none" stroke="#fff" stroke-width="3"/></g><circle cx="100" cy="100" r="95" fill="none" stroke="#613c69" stroke-width="5"/>';
 }

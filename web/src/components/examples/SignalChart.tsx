@@ -32,11 +32,11 @@ export function SignalChart({ values, label }: { values: ArrayLike<number>; labe
       viewBox={`0 0 ${width} ${height}`}
       role="img"
       aria-label={label}
-      className="h-[clamp(130px,24vh,210px)] w-full short:h-[126px] phone:h-[clamp(110px,18vh,170px)]"
+      className="h-[clamp(126px,calc(100vh-560px),300px)] w-full short:h-[126px] phone:h-[clamp(110px,18vh,170px)]"
     >
       {SECONDS.map((s) => (
         <g key={s}>
-          <path d={`M${x(s / 5)} ${top}V${bottom}`} className="stroke-line" />
+          <path d={`M${x(s / 5)} ${top}V${bottom}`} className="stroke-rule" />
           <text
             x={x(s / 5)}
             y={height - 6}

@@ -18,7 +18,7 @@ const diastolic = Math.round(median(lows.map((i) => abp[i])))
 /** What the finger sensor and the artery sensor saw during the same five seconds. */
 export function RecordedFigure() {
   return (
-    <figure className="mt-5">
+    <figure>
       <p className={figureTitle}>Light sensor on the finger: what the models see</p>
       <TraceChart values={ppg} tone="pulse" gutter={38} label="Light sensor signal over 5 seconds, one wave per heartbeat" />
       <p className={`${figureTitle} mt-3`}>Pressure in the artery, mmHg: the real answer</p>

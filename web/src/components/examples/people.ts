@@ -23,7 +23,7 @@ export const PEOPLE: Person[] = [
     back: () => '',
     front: h => `<path fill="${h}" d="M36 52C32 30 42 19 58 19C76 17 88 30 84 52L80 50C80 42 78 37 74 33C64 37 52 36 46 31C42 36 40 42 40 50Z"/><path d="M47 30C54 24 66 23 74 27" stroke="#8a5b38" stroke-width="2" fill="none"/>`,
     extra: () => `<path d="M40 60C42 76 50 82 60 82S78 76 80 60C76 70 70 72 60 72S44 70 40 60Z" fill="#8a5b3f" opacity=".22"/>` },
-  { id: 8, name: 'Priya', skin: '#b97c56', shade: '#9c6341', hair: '#1b1216', top: '#2a65a8',
+  { id: 8, name: 'Priya', skin: '#b97c56', shade: '#9c6341', hair: '#1b1216', top: '#613c69',
     back: h => `<path fill="${h}" d="M60 17C34 17 30 42 32 62C33 80 28 92 26 100C40 108 80 108 94 100C92 92 87 80 88 62C90 42 86 17 60 17Z"/>`,
     front: h => `<path fill="${h}" d="M60 22C44 22 36 34 37 56C45 52 56 42 60 30C64 42 75 52 83 56C84 34 76 22 60 22Z"/>`,
     extra: () => `<g fill="#e8b84a"><circle cx="37" cy="65" r="2.600"/><circle cx="83" cy="65" r="2.600"/><circle cx="60" cy="44" r="1.800" fill="#8d1f2c"/></g>` },
@@ -42,7 +42,7 @@ export const PEOPLE: Person[] = [
 ];
 /** The inside of the 100 x 100 avatar picture. */
 export function portrait(p: Person): string {
-  return `<rect x="10" y="6" width="100" height="100" fill="#e3edf6"/>
+  return `<rect x="10" y="6" width="100" height="100" fill="#e9e2ec"/>
 ${p.back(p.hair)}
 <path d="M14 120C16 96 34 88 50 87H70C86 88 104 96 106 120Z" fill="${p.top}"/>
 <path d="M50 68V90C54 96 66 96 70 90V68Z" fill="${p.shade}"/>

@@ -1,9 +1,8 @@
 import { Bars } from './Bars'
-import { Block, figureTitle, note, text } from './Block'
+import { Block, figureTitle, note, Sheet } from './Block'
 import data from './data.json'
 import { ModelDiagram } from './ModelDiagram'
 import { RangeColumns } from './RangeColumns'
-import { SectionHeading } from './SectionHeading'
 
 const GUESSES = [
   { key: 'guess', label: 'Always guessing the same typical value' },
@@ -18,27 +17,29 @@ const { cuts, groups } = data.systolicRanges
 
 export function ModelSection() {
   return (
-    <>
-      <SectionHeading id="the-models">The models</SectionHeading>
-
-      <Block title="Two networks, one answer">
-        <p className={text}>
+    <Sheet id="the-models" title="The models">
+      <Block
+        title="Two networks, one answer"
+        text={<p>
           Both are small one-dimensional convolutional neural networks (CNNs). They slide learned filters along the
           signal to find pulse shapes, then turn those shapes into two numbers.
-        </p>
+        </p>}
+      >
         <ModelDiagram />
-        <p className={`${text} mt-4`}>
+        <p className="mt-5 max-w-[60ch]">
           During training, the ResNet also learned to name the pressure range (for example, 121 to 140).
           Its share is larger because it makes smaller errors.
         </p>
       </Block>
 
-      <Block title="How far off are they?">
-        <p className={text}>
+      <Block
+        title="How far off are they?"
+        text={<p>
           Average error on {data.splits.validation.toLocaleString('en-US')} validation pieces from 1,769 recordings the
           models did not train on.
-        </p>
-        <p className={`${note} mt-1`}>Error in mmHg. Lower is better.</p>
+        </p>}
+      >
+        <p className={note}>Error in mmHg. Lower is better.</p>
         <div className="mt-3 grid grid-cols-2 gap-10 phone:grid-cols-1 phone:gap-6">
           {PANELS.map((panel, i) => (
             <div key={panel}>
@@ -57,17 +58,19 @@ export function ModelSection() {
         </p>
       </Block>
 
-      <Block title="Where they struggle">
-        <p className={text}>
+      <Block
+        title="Where they struggle"
+        text={<p>
           Predictions are best near the typical pressure and worst at the extremes. Low pressures are predicted too high,
           and high pressures too low, partly because there were fewer examples to learn from.
-        </p>
+        </p>}
+      >
         <RangeColumns />
-        <p className={`${text} mt-4 text-ink`}>
+        <p className="mt-4 max-w-[60ch] text-ink">
           Above {cuts[cuts.length - 1]} mmHg, the average prediction is {Math.round(-groups[groups.length - 1].bias)} too
           low.
         </p>
       </Block>
-    </>
+    </Sheet>
   )
 }

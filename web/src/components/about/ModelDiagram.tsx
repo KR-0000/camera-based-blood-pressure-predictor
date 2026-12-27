@@ -1,7 +1,7 @@
 import data from './data.json'
 import { curvature, filtered, linePath, slope } from './example'
 
-const box = 'rounded-[10px] border border-line px-3.5 py-3'
+const box = 'rounded-[12px] bg-second/60 px-3.5 py-3'
 const name = 'block text-[16px] leading-snug font-semibold text-ink phone:text-[15px]'
 const detail = 'block text-[15px] leading-snug phone:text-[14px]'
 
@@ -49,7 +49,7 @@ function Arrow({ label }: { label?: string }) {
 /** The inputs go through both networks, and their answers are mixed into one. */
 export function ModelDiagram() {
   return (
-    <div className="mt-5 flex items-center gap-1 phone:flex-col phone:items-stretch phone:gap-0">
+    <div className="flex items-center gap-1 phone:flex-col phone:items-stretch phone:gap-0">
       <div className={`${box} w-[190px] flex-none phone:w-auto`}>
         <span className={name}>Filtered pulse, slope, curvature</span>
         <InputDrawing />
@@ -66,7 +66,7 @@ export function ModelDiagram() {
           </li>
         ))}
       </ul>
-      <div className={`${box} w-[150px] flex-none bg-second text-center phone:w-auto`}>
+      <div className={`${box} w-[140px] flex-none text-center phone:w-auto`}>
         <span className={name}>Blood pressure</span>
         <span className={detail}>Systolic / diastolic</span>
       </div>

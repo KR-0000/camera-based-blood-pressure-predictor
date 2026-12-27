@@ -1,7 +1,8 @@
 import { Logo } from '../art/Logo'
 import { SITE_NAME } from '../links'
 import type { Route } from '../useRoute'
-import { BuiltBy, GitHubLink } from './Credits'
+import { GitHubLink } from './Credits'
+import { column } from './Page'
 
 const TABS: [Route, string][] = [
   ['', 'Home'],
@@ -13,6 +14,20 @@ const TABS: [Route, string][] = [
 // Scan screens belong to the first tab.
 const tabOf = (route: Route): Route => (route === 'finger' || route === 'face' || route === 'webcam' ? '' : route)
 
+/** One heartbeat under the current page's name. */
+const Beat = () => (
+  <svg viewBox="0 0 60 12" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-x-0 -bottom-2 h-3 w-full">
+    <path
+      d="M1 9H22C25 9 26 2 29 2S33 9 36 7.500S40 9 43 9H59"
+      fill="none"
+      stroke="var(--color-pulse)"
+      strokeWidth="2.200"
+      strokeLinecap="round"
+      vectorEffect="non-scaling-stroke"
+    />
+  </svg>
+)
+
 function TabLinks({ route, className }: { route: Route; className: string }) {
   return TABS.map(([tab, name]) => {
     const current = tabOf(route) === tab
@@ -21,13 +36,11 @@ function TabLinks({ route, className }: { route: Route; className: string }) {
         key={tab}
         href={`#/${tab}`}
         aria-current={current ? 'page' : undefined}
-        className={`${className} ${current ? 'font-semibold text-ink' : 'text-ink-2'}`}
+        className={`${className} ${current ? 'font-semibold text-ink' : 'text-ink-2 hover:text-ink'}`}
       >
         <span className="relative py-1">
           {name}
-          {current && (
-            <span className="absolute -bottom-1 left-1/2 -ml-3 h-[3px] w-6 rounded-sm bg-ink/75" />
-          )}
+          {current && <Beat />}
         </span>
       </a>
     )
@@ -38,7 +51,7 @@ export function Header({ route }: { route: Route }) {
   return (
     <header
       data-chrome
-      className="grid h-16 flex-none grid-cols-[1fr_auto_1fr] items-center gap-6 border-b border-line px-8 compact:gap-4 compact:px-5 phone:flex phone:h-[52px] phone:justify-between phone:px-4 big:[zoom:1.25]"
+      className={`${column} flex h-16 flex-none items-center gap-6 phone:h-[52px] phone:justify-between big:[zoom:1.25]`}
     >
       <a
         href="#/"
@@ -47,14 +60,11 @@ export function Header({ route }: { route: Route }) {
         <Logo className="size-9 flex-none phone:size-[30px]" />
         <span>{SITE_NAME}</span>
       </a>
-      <nav aria-label="Main" className="flex gap-[26px] compact:gap-[18px] tight:gap-3 phone:hidden">
+      <nav aria-label="Main" className="ml-auto flex gap-[26px] compact:gap-[18px] tight:gap-3 phone:hidden">
         <TabLinks route={route} className="flex min-h-11 items-center text-[17px] whitespace-nowrap compact:text-[16px]" />
       </nav>
-      <div className="flex items-center justify-end gap-5 text-[15px] whitespace-nowrap text-ink-2 compact:gap-3.5 compact:text-[14px]">
-        <span className="tight:max-w-[136px] tight:leading-[1.3] tight:whitespace-normal phone:hidden">
-          <BuiltBy />
-        </span>
-        <GitHubLink iconOnPhone />
+      <div className="hidden text-ink-2 phone:block">
+        <GitHubLink iconOnly />
       </div>
     </header>
   )
@@ -66,9 +76,9 @@ export function BottomBar({ route }: { route: Route }) {
     <nav
       data-chrome
       aria-label="Pages"
-      className="fixed inset-x-0 bottom-0 z-5 hidden h-14 grid-cols-4 border-t border-line bg-white phone:grid"
+      className="fixed inset-x-0 bottom-0 z-5 hidden h-14 grid-cols-[repeat(4,auto)] border-t border-line bg-white phone:grid"
     >
-      <TabLinks route={route} className="flex items-center justify-center px-1 text-center text-[14px] leading-[1.2]" />
+      <TabLinks route={route} className="flex items-center justify-center text-center text-[13.5px] leading-[1.2] whitespace-nowrap" />
     </nav>
   )
 }

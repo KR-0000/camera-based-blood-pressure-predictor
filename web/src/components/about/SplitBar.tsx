@@ -1,7 +1,7 @@
 const PARTS = [
   { key: 'train', name: 'Training', fill: 'bg-main' },
-  { key: 'validation', name: 'Validation', fill: 'bg-[#7ea3cb]' },
-  { key: 'test', name: 'Test', fill: 'bg-[#b9cde0]' },
+  { key: 'validation', name: 'Validation', fill: 'bg-[#9d7fa6]' },
+  { key: 'test', name: 'Test', fill: 'bg-quiet' },
 ] as const
 
 /** One bar cut into the three groups, each named underneath. */
@@ -9,7 +9,7 @@ export function SplitBar({ splits }: { splits: Record<(typeof PARTS)[number]['ke
   const total = splits.train + splits.validation + splits.test
   return (
     <>
-      <div aria-hidden="true" className="mt-4 flex gap-0.5 overflow-hidden rounded">
+      <div aria-hidden="true" className="flex gap-0.5 overflow-hidden rounded">
         {PARTS.map(({ key, fill }) => (
           <span key={key} className={`h-6 ${fill}`} style={{ flex: splits[key] }} />
         ))}
