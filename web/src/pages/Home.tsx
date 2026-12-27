@@ -89,11 +89,15 @@ export default function Home() {
             <h1 className="min-w-0 text-[min(54px,3.8vw,7vh)] leading-[1.12] phone:text-[clamp(23px,3.7vh,30px)]">
               Predict your blood pressure from your fingertip or face
             </h1>
-            <p className="mt-3 max-w-[46ch] text-[19px] leading-[1.45] text-ink-2 short:mt-2.5 short:text-[17px] compact:text-[17px] phone:mt-1.5 phone:text-[clamp(14px,2vh,16px)] phone:leading-[1.4]">
-              This application records your pulse with a camera, then uses lightweight machine learning models to predict
-              your blood pressure.
+            <p className="mt-3 max-w-[46ch] text-[19px] leading-[1.45] text-ink-2 short:mt-2.5 short:text-[17px] compact:text-[17px] tight:text-[16px] phone:mt-1.5 phone:text-[clamp(14px,2vh,16px)] phone:leading-[1.4]">
+              This application records your pulse with a camera, then predicts your blood pressure with lightweight machine
+              learning models.
+              <span className="squat:hidden">
+                {' '}
+                They were trained and evaluated on hospital recordings processed for this project.
+              </span>
             </p>
-            <div className="mt-5 short:mt-3 phone:mt-2.5">
+            <div className="mt-5 tight:mt-3 short:mt-3 phone:mt-2.5">
               <WatchButton onClick={() => setDialog('film')} />
             </div>
           </div>
